@@ -59,3 +59,29 @@ html[data-theme=dark] .site-header .logo{border-color:#426184}html[data-theme=da
  html.sidebar-compact .account-panel .account-link,html.sidebar-compact .account-exit{justify-content:center;padding:8px 0;gap:0}
  html[data-theme=dark] .sidebar-toggle{color:#c1dafa;border-color:#426184}html[data-theme=dark] .sidebar-toggle:hover{background:#203b5c}
 }
+
+/* Planejamento: contraste dos cinco potes no tema escuro. */
+html[data-theme="dark"] .page-planejamento .pot-card details {
+  background: #142b4b;
+  color: #e8f0fc;
+  border: 1px solid #426184;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .page-planejamento .pot-0 { --pot: #91bfff; }
+html[data-theme="dark"] .page-planejamento .pot-1 { --pot: #ffb574; }
+html[data-theme="dark"] .page-planejamento .pot-2 { --pot: #c9a7ff; }
+html[data-theme="dark"] .page-planejamento .pot-3 { --pot: #9cdb98; }
+html[data-theme="dark"] .page-planejamento .pot-4 { --pot: #ffa3ad; }
+html[data-theme="dark"] .page-planejamento .pot-card :is(label, .finance-line, [id^="amount"]) { color: #e8f0fc; }
+html[data-theme="dark"] .page-planejamento .pot-card p { color: #c1dafa; }
+html[data-theme="dark"] .page-planejamento .pot-card input {
+  background: #203b5c;
+  color: #ffffff;
+  border: 1px solid #7896b8;
+}
+html[data-theme="dark"] .page-planejamento .pot-card input::placeholder { color: #b9cce6; opacity: 1; }
+html[data-theme="dark"] .page-planejamento .pot-card :is(input, summary, button):focus-visible { outline: 2px solid #91bfff; outline-offset: 3px; }
+html[data-theme="dark"] .page-planejamento .pot-card .finance-line { background: #203b5c; border-color: #426184; }
+html[data-theme="dark"] .page-planejamento .pot-card .btn.outline { background: #203b5c; color: #e8f0fc; border: 1px solid #7896b8; }
+html[data-theme="dark"] .page-planejamento .pot-card .btn.outline:hover { background: #365779; }
+html[data-theme="dark"] .page-planejamento #summary { background: #142b4b; color: #e8f0fc; border: 1px solid #426184; }
