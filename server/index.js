@@ -145,8 +145,9 @@ app.get(['/pages/inicio.html', '/pages/planejamento.html', '/pages/despesas.html
   if (!req.session.userId) return res.redirect('/pages/login.html');
   next();
 });
+app.get('/sw.js', (_req,res)=>res.set('Cache-Control','no-cache').sendFile(path.join(root,'assets','sw.js')));
 for (const dir of ['pages', 'css', 'js', 'assets']) {
-  app.use('/' + dir, express.static(path.join(root, dir), { dotfiles: 'deny', index: false }));
+  app.use('/' + dir, express.static(path.join(root, dir), { dotfiles: 'deny', index: false, maxAge: dir === 'pages' ? 0 : '1h' }));
 }
 app.use((err, _req, res, _next) => {
   console.error('Erro de API:', err);

@@ -1,0 +1,1 @@
+{"name": "Passaporte dos 12 Salários", "short_name": "Passaporte", "start_url": "/pages/inicio.html", "scope": "/", "display": "standalone", "background_color": "#f4f7fc", "theme_color": "#589df5", "icons": [{"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"}]}
