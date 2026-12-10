@@ -2,3 +2,60 @@
 
 /* Account area */
 .site-header .account{width:100%;min-width:0}.account-panel{width:100%;min-width:0;border-top:1px solid #dce5f0;padding-top:16px;display:grid;gap:5px}.account-panel .account-link{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:10px;text-decoration:none;color:inherit;min-width:0}.account-panel .account-link:hover{background:#f4f7fc}.account-panel .account-avatar{width:40px;height:40px;font-size:13px}.account-copy{display:grid;gap:4px;min-width:0;flex:1}.account-copy strong{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.account-copy small{font-size:11px;color:#526780;font-weight:400}.account-arrow,.account-exit svg{width:18px;height:18px;flex:none}.account-arrow{color:#526780}.account-exit{display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:transparent;color:#526780;border-radius:8px;font:inherit;font-size:13px;text-align:left;cursor:pointer}.account-exit:hover{background:#fff1f2;color:#b42335}.account-exit:disabled{opacity:.5;cursor:wait}.account-status:empty{display:none}.account-status{color:#b42335;font-size:11px}.account-panel :is(a,button):focus-visible{outline:2px solid #589df5;outline-offset:2px}html[data-theme=dark] .account-panel{border-color:#426184}html[data-theme=dark] .account-copy small,html[data-theme=dark] .account-arrow,html[data-theme=dark] .account-exit{color:#c1dafa}html[data-theme=dark] .account-panel .account-link:hover{background:#203b5c}html[data-theme=dark] .account-exit:hover{background:#402c3d;color:#ffc1ca}@media(max-width:950px){.site-header .account{width:auto}.account-panel{border:0;padding:0;display:block}.account-panel .account-link{padding:0}.account-panel .account-copy,.account-panel .account-arrow,.account-panel .account-exit{display:none}.account-panel .account-avatar{width:38px;height:38px}}
+
+/* Sidebar: navegação editorial, estados claros e atalhos. */
+.sidebar-label,.sidebar-journey{display:none}
+@media(min-width:951px){
+.site-header{--sidebar-width:272px;width:var(--sidebar-width);padding:28px 18px 18px!important;gap:26px;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;scrollbar-width:thin}
+.site-header+.shell{margin-left:272px;max-width:calc(100% - 272px)}
+.site-header .logo{padding:0 8px 24px;border-bottom:1px solid #dce5f0;gap:12px;line-height:1.3;flex:none}
+.site-header .logo-mark{width:40px;height:44px}.site-header .logo b{font-size:20px;letter-spacing:-.6px}
+.site-header nav{gap:5px;flex:none;width:100%}.sidebar-label{display:block;color:#526780;font-size:10px;font-weight:750;letter-spacing:.12em;padding:0 12px 5px}.sidebar-finance,.sidebar-settings{margin-top:20px}
+.site-header nav a{position:relative;min-height:46px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:9px;font-size:14px;text-decoration:none;transition:background .15s,color .15s}
+.site-header nav a.active{background:#e6f0ff;color:#064ca8;font-weight:750}.site-header nav a.active:before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;background:#064ca8;border-radius:0 3px 3px 0}.site-header nav a.active:after{content:'';width:6px;height:6px;border-radius:50%;background:#064ca8;margin-left:auto}
+.sidebar-journey{display:grid;gap:8px;background:#f4f7fc;border:1px solid #dce5f0;border-radius:12px;padding:16px;margin-top:auto;flex:none}.journey-kicker{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:750;letter-spacing:.09em;color:#064ca8}.journey-kicker svg{width:18px;height:18px}.sidebar-journey strong{font-size:14px;letter-spacing:-.3px}.sidebar-journey p{font-size:12px;line-height:1.5;color:#526780;margin:0}.sidebar-journey a{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:700;color:#064ca8;text-decoration:none;padding-top:6px}.sidebar-journey a:hover{text-decoration:underline}
+.site-header .account{margin-top:0;flex:none}.account-panel{padding-top:12px}.account-panel .account-link{background:#f4f7fc;border:1px solid #dce5f0;padding:10px}.account-panel .account-link:hover{background:#e6f0ff}.account-panel .account-avatar{border-radius:12px}.account-exit{margin-top:4px}
+html[data-theme=dark] .site-header .logo{border-color:#426184}html[data-theme=dark] .sidebar-label,html[data-theme=dark] .journey-kicker,html[data-theme=dark] .sidebar-journey a{color:#c1dafa}html[data-theme=dark] :is(.sidebar-journey,.account-panel .account-link){background:#203b5c;border-color:#426184}html[data-theme=dark] .sidebar-journey p{color:#c1dafa}html[data-theme=dark] .site-header nav a.active:before,html[data-theme=dark] .site-header nav a.active:after{background:#589df5}
+}
+@media(min-width:951px) and (max-height:780px){.site-header{gap:16px;padding-top:18px!important}.site-header .logo{padding-bottom:16px}.sidebar-finance,.sidebar-settings{margin-top:10px}.sidebar-journey{padding:12px}.site-header nav a{min-height:42px;padding-block:9px}}
+#journey{scroll-margin-top:24px}
+
+/* Hierarquia e agrupamento no painel */
+.shell .intro{padding:0 0 22px;border-bottom:1px solid #dce5f0;margin-bottom:24px}.shell .intro h1{margin:0 0 8px}.shell .intro p{margin:0;color:#526780;line-height:1.6}.shell .intro .overline{display:block;margin-bottom:8px}.shell .section>h2{letter-spacing:-.035em;margin-bottom:10px}.shell .section>h2+p{color:#526780;line-height:1.6;margin-bottom:20px}.profile-banner{border:1px solid #b6d2f5;position:relative;overflow:hidden}.profile-banner>div:last-child{min-width:0}.profile-banner small{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:6px;background:#ffffff85;color:#064ca8;font-weight:600}.settings-form label:not(.switch-row){padding-bottom:12px;border-bottom:1px solid #dce5f0}.settings-links a{display:block;padding:14px 12px;background:#f4f7fc;border:1px solid #dce5f0;border-radius:8px;text-decoration:none;font-weight:600}.settings-links a:hover{background:#e6f0ff}html[data-theme=dark] .shell .intro,html[data-theme=dark] .settings-form label{border-color:#426184}html[data-theme=dark] .shell .intro p,html[data-theme=dark] .shell .section>h2+p{color:#c1dafa}html[data-theme=dark] .settings-links a{background:#203b5c;border-color:#426184}html[data-theme=dark] .settings-links a:hover{background:#426184}
+
+/* Rolagem independente da sidebar em telas desktop. */
+@media (min-width: 951px) {
+  .site-header {
+    top: 0; bottom: 0;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh;
+    min-height: 0;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9dbce4 transparent;
+  }
+  .site-header > * { flex-shrink: 0; }
+  .site-header::-webkit-scrollbar { width: 6px; }
+  .site-header::-webkit-scrollbar-thumb { background: #9dbce4; border-radius: 6px; }
+  html[data-theme=dark] .site-header { scrollbar-color: #589df5 transparent; }
+}
+
+/* Menu compacto, sem interferir na navegação móvel. */
+.sidebar-toggle{display:none}
+@media(min-width:951px){
+ .sidebar-toggle{display:flex;align-items:center;justify-content:center;gap:10px;min-height:38px;border:1px solid #dce5f0;border-radius:9px;background:transparent;color:#064ca8;font:600 12px system-ui;cursor:pointer;width:100%}
+ .sidebar-toggle svg{width:20px;height:20px;flex:none}.sidebar-toggle:hover{background:#e6f0ff}.sidebar-toggle:focus-visible{outline:2px solid #589df5;outline-offset:2px}
+ html.sidebar-compact .site-header{width:80px;padding:18px 10px!important;gap:16px}
+ html.sidebar-compact .site-header+.shell{margin-left:80px;max-width:calc(100% - 80px)}
+ html.sidebar-compact .site-header .logo{justify-content:center;padding:0 0 14px;gap:0}
+ html.sidebar-compact .site-header .logo>span:not(.logo-mark),html.sidebar-compact .sidebar-toggle span,html.sidebar-compact .sidebar-label,html.sidebar-compact .sidebar-journey,html.sidebar-compact .site-header nav a span,html.sidebar-compact .site-header nav a:after,html.sidebar-compact .account-copy,html.sidebar-compact .account-arrow,html.sidebar-compact .account-exit span{display:none}
+ html.sidebar-compact .site-header nav a{justify-content:center;padding:12px;gap:0}
+ html.sidebar-compact .site-header .account{margin-top:auto}
+ html.sidebar-compact .account-panel .account-link,html.sidebar-compact .account-exit{justify-content:center;padding:8px 0;gap:0}
+ html[data-theme=dark] .sidebar-toggle{color:#c1dafa;border-color:#426184}html[data-theme=dark] .sidebar-toggle:hover{background:#203b5c}
+}
