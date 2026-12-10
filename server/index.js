@@ -136,12 +136,12 @@ app.get('/api/status-banco', wrap(async (_req, res) => {
 }));
 financeRoutes(app,logged,wrap);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
-app.get(['/', '/index.html'], (_req, res) => res.redirect('/pages/inicio.html'));
-const legacyPages = { 'perfil': 'inicio', 'configuracoes': 'inicio', 'jornada': 'inicio', 'boas-vindas': 'inicio', 'conquistas': 'metas' };
+app.get(['/', '/index.html'], (_req, res) => res.sendFile(path.join(root,'pages','landing.html')));
+const legacyPages = { 'configuracoes': 'perfil', 'jornada': 'inicio', 'boas-vindas': 'inicio', 'conquistas': 'metas' };
 for (const [oldPage, target] of Object.entries(legacyPages)) {
   app.get('/pages/' + oldPage + '.html', (_req, res) => res.redirect('/pages/' + target + '.html'));
 }
-app.get(['/pages/inicio.html', '/pages/planejamento.html', '/pages/despesas.html', '/pages/metas.html'], (req, res, next) => {
+app.get(['/pages/inicio.html', '/pages/planejamento.html', '/pages/despesas.html', '/pages/metas.html', '/pages/perfil.html'], (req, res, next) => {
   if (!req.session.userId) return res.redirect('/pages/login.html');
   next();
 });

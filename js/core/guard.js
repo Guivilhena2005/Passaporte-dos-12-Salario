@@ -10,7 +10,8 @@ try {
    if(name) name.textContent=user.name;
    const welcome=document.getElementById('welcome-name');
    if(welcome) welcome.textContent='Olá, '+user.name+'!';
-   const nav=document.querySelector('#account,.site-header,.top');
-   if(nav){const btn=document.createElement('button');btn.textContent='Sair';btn.className='auth-logout';btn.type='button';btn.addEventListener('click',async()=>{btn.disabled=true;try{await logout()}catch(e){alert('Não foi possível sair: '+e.message);btn.disabled=false}});nav.append(btn)}
+   const nav=document.querySelector('#account');
+   if(nav){const link=document.createElement('a');link.href='/pages/perfil.html';link.className='account-link';const avatar=document.createElement('span');avatar.className='account-avatar';avatar.textContent=user.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();link.append(avatar);const label=document.createElement('span');label.textContent='Minha conta';link.append(label);nav.replaceChildren(link);}
+
  }
 } catch(e){document.documentElement.classList.add('auth-ready');document.body.innerHTML='<main style="max-width:600px;margin:15vh auto;padding:25px;font:16px system-ui"><h1>Configuração de autenticação necessária</h1><p id="auth-error"></p><a href="'+loginUrl.href+'">Ir para login</a></main>';document.getElementById('auth-error').textContent=e.message}
