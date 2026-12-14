@@ -10,10 +10,10 @@ export function distribute(cents, percents) {
   const percentTotal = percents.reduce((a,b) => a+b, 0);
   const raw = percents.map(p => cents*p/100);
   let amounts = raw.map(Math.round);
-  if (Math.abs(percentTotal - 100) <= 1e-9) {
+  if (percentTotal <= 100 + 1e-9) {
     amounts = raw.map(Math.floor);
     const order = raw.map((v,i) => ({i, fraction:v-amounts[i]})).sort((a,b) => b.fraction-a.fraction || a.i-b.i);
-    const remaining = cents - amounts.reduce((a,b) => a+b,0);
+    const remaining = Math.min(cents, Math.round(cents * percentTotal / 100)) - amounts.reduce((a,b) => a+b,0);
     for (let i=0; i<remaining; i++) amounts[order[i % 5].i]++;
   }
   const total = amounts.reduce((a,b) => a+b,0);

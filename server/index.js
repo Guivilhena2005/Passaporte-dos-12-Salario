@@ -101,7 +101,7 @@ app.put('/api/data/:type', logged, wrap(async (req, res) => {
   if (req.params.type === 'planning' && (!Number.isSafeInteger(value.salaryCents) || value.salaryCents <= 0 || value.salaryCents > 999999999999 ||
       !Array.isArray(value.percents) || value.percents.length !== 5 ||
       value.percents.some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 100) ||
-      Math.abs(value.percents.reduce((a, b) => a + b, 0) - 100) > 1e-9))
+      value.percents.reduce((a, b) => a + b, 0) > 100 + 1e-9))
     return res.status(400).json({ error: 'Planejamento inválido.' });
   if (req.params.type === 'goals' && (!Array.isArray(value) || value.length > 200 ||
       value.some(g => !g || typeof g.name !== 'string' || !g.name.trim() || g.name.length > 150 ||
