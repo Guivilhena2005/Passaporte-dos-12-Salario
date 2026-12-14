@@ -29,3 +29,26 @@ export function redistribute(percents,index,value){
  for(let n=rest-units.reduce((a,b)=>a+b,0),j=0;n>0;n--,j++)units[order[j%4].i]++;
  units[index]=fixed;return units.map(v=>v/100);
 }
+
+// Planning items are monthly allocations entered as spending, separate from dated expenses.
+export function spendingSummary(planning, expenses, month) {
+  const keys = ['preciso','quero','sonho','protejo','cresco'];
+  const byPot = Object.fromEntries(keys.map(key => [key, 0]));
+  let total = 0;
+  const amount = value => Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : 0;
+  for (const key of keys) {
+    for (const item of planning?.items?.[key] || []) {
+      const value = amount(item.amount);
+      byPot[key] += value;
+      total += value;
+    }
+  }
+  for (const expense of expenses || []) {
+    if (!String(expense.date || '').startsWith(month + '-')) continue;
+    const value = amount(expense.amount);
+    const key = String(expense.pot || '').toLowerCase();
+    if (keys.includes(key)) byPot[key] += value;
+    total += value;
+  }
+  return { byPot, total };
+}
