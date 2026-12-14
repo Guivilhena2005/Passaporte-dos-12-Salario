@@ -85,3 +85,12 @@ html[data-theme="dark"] .page-planejamento .pot-card .finance-line { background:
 html[data-theme="dark"] .page-planejamento .pot-card .btn.outline { background: #203b5c; color: #e8f0fc; border: 1px solid #7896b8; }
 html[data-theme="dark"] .page-planejamento .pot-card .btn.outline:hover { background: #365779; }
 html[data-theme="dark"] .page-planejamento #summary { background: #142b4b; color: #e8f0fc; border: 1px solid #426184; }
+
+/* Accessible dark surfaces and vertical achievements */
+.awards-grid{display:grid;grid-template-columns:1fr!important;gap:12px}.awards-grid article{display:flex;align-items:flex-start;flex-direction:column;gap:8px;border-left:4px solid #589df5;padding:16px;text-align:left}.site-header{scrollbar-width:thin;scrollbar-color:#7896b8 transparent}
+html[data-theme=dark]{--ink:#f1f6ff;--muted:#c1dafa;--surface:#203b5c;--line:#426184}
+html[data-theme=dark] :is(.goal-card,.goal-footer,.habit-feature,.awards-grid article,dialog,.stat,.expense-total,.finance-line,.finance-card details){background:#203b5c;color:#f1f6ff;border-color:#426184}
+html[data-theme=dark] :is(.goal-values small,.awards-grid small,.finance-note,.goal-footer span,.habit-numbers small,.finance-card p,.section p){color:#c1dafa}
+html[data-theme=dark] :is(.goal-footer button,.btn.outline,.awards-grid button){background:#142b4b;color:#e8f0fc;border-color:#7896b8}
+html[data-theme=dark] :is(.goal-values strong,.expense-total strong,.balance-card strong,.stat strong,.goal-info h3,.habit-title h3){color:#f1f6ff}
+html[data-theme=dark] :is(input,select,textarea)::placeholder{color:#b9cce6;opacity:1}
