@@ -1,0 +1,31 @@
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const nav = document.querySelector('.landing-nav');
+  if (nav) {
+    const menu = nav.querySelector('nav');
+    menu.id = 'landing-menu'; menu.setAttribute('aria-label','Navegação principal');
+    const toggle = document.createElement('button');
+    toggle.className = 'nav-toggle'; toggle.type = 'button';
+    toggle.setAttribute('aria-label','Abrir menu'); toggle.setAttribute('aria-controls',menu.id);
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    nav.insertBefore(toggle,nav.querySelector('.button'));
+    const setMenu = open => {nav.classList.toggle('menu-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');};
+    setMenu(false); toggle.addEventListener('click',()=>setMenu(!nav.classList.contains('menu-open')));
+    menu.addEventListener('click',()=>setMenu(false));
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('menu-open')){setMenu(false);toggle.focus();}});
+    document.addEventListener('click',e=>{if(!nav.contains(e.target))setMenu(false);});
+    const links = [...menu.querySelectorAll('a[href^="#"]')];
+    const update = () => {nav.classList.toggle('is-scrolled',scrollY>24);let active=null;for(const a of links){const section=document.getElementById(a.hash.slice(1));if(section&&section.getBoundingClientRect().top<=innerHeight*.35)active=a;}for(const a of links){if(a===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');}};
+    let queued=false;addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;update();});}},{passive:true});update();
+  }
+  if ('IntersectionObserver' in window && !reduced.matches) {
+    const observer = new IntersectionObserver(entries=>{for(const e of entries){const el=e.target;if(e.isIntersecting)el.classList.remove('motion-away');else{el.style.setProperty('--motion-offset',e.boundingClientRect.top<0?'-18px':'18px');el.classList.add('motion-away');}}},{threshold:0});
+    const selector='.landing-nav~main section:not(.hero) > h2,.landing-nav~main section:not(.hero) > p,.pots article,.feature-grid article,.faq details,.install-section > div,.shell .intro,.shell .card,.shell .stat-card';
+    const scan=()=>document.querySelectorAll(selector).forEach(el=>{if(!el.classList.contains('motion-reveal')){el.classList.add('motion-reveal');observer.observe(el);}});
+    scan();const root=document.querySelector('#finance-root');if(root)new MutationObserver(scan).observe(root,{childList:true,subtree:true});
+    reduced.addEventListener('change',()=>{if(reduced.matches){observer.disconnect();document.querySelectorAll('.motion-away').forEach(el=>el.classList.remove('motion-away'));}});
+  }
+  let leaving=false;
+  addEventListener('pageshow',()=>{leaving=false;document.documentElement.classList.remove('motion-leaving');});
+  document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||reduced.matches||leaving)return;const a=e.target.closest('a[href]');if(!a||a.hasAttribute('download')||(a.target&&a.target!=='_self'))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||!/^https?:$/.test(u.protocol)||(u.pathname===location.pathname&&u.search===location.search))return;e.preventDefault();leaving=true;document.documentElement.classList.add('motion-leaving');setTimeout(()=>location.assign(u.href),140);});
+})();
