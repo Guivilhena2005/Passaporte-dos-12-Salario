@@ -7,3 +7,5 @@
 
 /* Limites explícitos para a tela de acesso. */
 .auth-shell .benefit-icon svg{display:block;width:22px;height:22px;max-width:22px;max-height:22px}.auth-shell .hero-center{width:100%;min-width:0}.auth-shell .auth-preview{width:100%;box-sizing:border-box}.auth-shell .auth-panel{min-width:0}.auth-shell .privacy svg{width:16px;height:16px;vertical-align:middle}
+
+.form-wrap form[hidden], .form-wrap button[hidden]{display:none!important} #email-code{font-size:1.5rem;letter-spacing:.35em;text-align:center} #code-feedback{font-size:.9rem;color:inherit} #resend-code,#cancel-code{display:block;margin:12px auto;color:inherit;background:transparent;border:0;cursor:pointer} #resend-code:disabled{opacity:.65;cursor:default}

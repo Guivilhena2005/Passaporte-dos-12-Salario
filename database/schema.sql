@@ -18,3 +18,9 @@ CREATE TABLE IF NOT EXISTS "session" (
   "expire" TIMESTAMP(6) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");
+
+CREATE TABLE IF NOT EXISTS cadastro_pendente (
+ email VARCHAR(254) PRIMARY KEY, id UUID UNIQUE NOT NULL, nome VARCHAR(80) NOT NULL,
+ senha_hash VARCHAR(255) NOT NULL, codigo_hash CHAR(64) NOT NULL,
+ expira TIMESTAMPTZ NOT NULL, reenviar_apos TIMESTAMPTZ NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0
+);

@@ -8,6 +8,7 @@ import { rateLimit } from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
+import { emailVerificationRoutes } from './email-verification.js';
 import { financeRoutes } from './finance.js';
 import { readFile } from 'node:fs/promises';
 
@@ -65,26 +66,7 @@ const establishSession = (req, res, user, status = 200) => {
   });
 };
 
-app.post('/api/auth/register', limit, wrap(async (req, res) => {
-  const { name, email, password } = req.body || {};
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
-      !validEmail(email) || typeof password !== 'string' || password.length < 10 ||
-      Buffer.byteLength(password) > 72) {
-    return res.status(400).json({ error: 'Informe nome, e-mail válido e senha de 10 a 72 bytes.' });
-  }
-  const normalized = email.trim().toLowerCase();
-  const hash = await bcrypt.hash(password, 12);
-  try {
-    const { rows } = await pool.query(
-      'INSERT INTO usuarios(nome,email,senha_hash) VALUES ($1,$2,$3) RETURNING id,nome,email',
-      [name.trim(), normalized, hash]
-    );
-    establishSession(req, res, rows[0], 201);
-  } catch (e) {
-    if (e.code === '23505') return res.status(409).json({ error: 'Este e-mail já está cadastrado.' });
-    throw e;
-  }
-}));
+emailVerificationRoutes(app, pool, limit, wrap, establishSession, validEmail, bcrypt);
 
 app.post('/api/auth/login', limit, wrap(async (req, res) => {
   const { email, password } = req.body || {};
