@@ -1,18 +1,19 @@
+import nodemailer from 'nodemailer';
 import { randomInt, randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 const digest = (id, code) => createHmac('sha256', process.env.SESSION_SECRET).update(`${id}:${code}`).digest('hex');
 export function emailVerificationRoutes(app, pool, limit, wrap, establishSession, validEmail, bcrypt) {
   app.post('/api/auth/register', limit, wrap(async (req,res) => {
     const {name,email,password}=req.body||{};
     if(typeof name!=='string'||!name.trim()||name.trim().length>80||!validEmail(email)||typeof password!=='string'||password.length<10||Buffer.byteLength(password)>72) return res.status(400).json({error:'Informe nome, e-mail válido e senha de 10 a 72 bytes.'});
-    if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM) return res.status(503).json({error:'Envio de e-mail ainda não configurado.'});
+    if(!process.env.EMAIL_USER||!process.env.EMAIL_PASS) return res.status(503).json({error:'Envio de e-mail ainda não configurado.'});
     const normalized=email.trim().toLowerCase();
     const id=randomUUID(), code=String(randomInt(0,1000000)).padStart(6,'0');
     const hash=await bcrypt.hash(password,12);
     const result=await pool.query(`INSERT INTO cadastro_pendente(email,id,nome,senha_hash,codigo_hash,expira,reenviar_apos,tentativas) VALUES($1,$2,$3,$4,$5,NOW()+interval '10 minutes',NOW()+interval '60 seconds',0) ON CONFLICT(email) DO UPDATE SET id=EXCLUDED.id,nome=EXCLUDED.nome,senha_hash=EXCLUDED.senha_hash,codigo_hash=EXCLUDED.codigo_hash,expira=EXCLUDED.expira,reenviar_apos=EXCLUDED.reenviar_apos,tentativas=0 WHERE cadastro_pendente.reenviar_apos<=NOW() RETURNING id`,[normalized,id,name.trim(),hash,digest(id,code)]);
     if(!result.rowCount)return res.status(429).json({error:'Aguarde 60 segundos antes de solicitar outro código.'});
     try {
-      const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[normalized],subject:'Confirme seu e-mail | Passaporte dos 12 Salários',text:`Seu código de confirmação é ${code}. Ele expira em 10 minutos. Se você não solicitou o cadastro, ignore esta mensagem.`}),signal:AbortSignal.timeout(12000)});
-      if(!response.ok)throw Error('Falha no provedor');
+      const transport = nodemailer.createTransport({service:'gmail', auth:{user:process.env.EMAIL_USER,pass:process.env.EMAIL_PASS},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000});
+      await transport.sendMail({from:{name:'Passaporte dos 12 Salários',address:process.env.EMAIL_USER},to:normalized,subject:'Confirme seu e-mail | Passaporte dos 12 Salários',text:`Seu código de confirmação é ${code}. Ele expira em 10 minutos. Se você não solicitou o cadastro, ignore esta mensagem.`});
     }catch{await pool.query('DELETE FROM cadastro_pendente WHERE id=$1',[id]);return res.status(502).json({error:'Não foi possível enviar o código. Confira o e-mail e tente novamente.'});}
     res.status(202).json({challengeId:id});
   }));
