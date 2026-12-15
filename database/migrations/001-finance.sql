@@ -5,3 +5,6 @@ CREATE TABLE IF NOT EXISTS finance_records (
  payload JSONB NOT NULL,
  PRIMARY KEY(usuario_id,tipo,id)
 );
+
+ALTER TABLE finance_records DROP CONSTRAINT IF EXISTS finance_records_tipo_check;
+ALTER TABLE finance_records ADD CONSTRAINT finance_records_tipo_check CHECK(tipo IN ('expenses','recurring','habits','contributions','awards','cycles','income'));

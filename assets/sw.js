@@ -1,4 +1,4 @@
-const CACHE = 'passaporte-static-network-v6-motion';
+const CACHE = 'passaporte-static-network-v7-setup-income';
 const STATIC = /^\/(css|js|assets)\//;
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());

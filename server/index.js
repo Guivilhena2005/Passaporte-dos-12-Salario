@@ -40,6 +40,7 @@ function initializeDatabase() {
   }
   return initialization;
 }
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 app.use('/api', (req, res, next) => initializeDatabase().then(() => next(), next));
 app.disable('x-powered-by');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
@@ -88,6 +89,18 @@ app.post('/api/auth/logout', (req, res) => req.session.destroy(err => {
   res.clearCookie('passaporte.sid', { path: '/' });
   res.json({ ok: true });
 }));
+app.get('/api/setup', logged, wrap(async (req,res)=>{
+ const {rows}=await pool.query('SELECT pagamento_dia FROM usuarios WHERE id=$1',[req.session.userId]);
+ res.json({data:rows[0]?.pagamento_dia||null});
+}));
+app.put('/api/setup', logged, wrap(async(req,res)=>{
+ const {salaryCents,day}=req.body||{};
+ if(!Number.isSafeInteger(salaryCents)||salaryCents<=0||salaryCents>999999999999||!Number.isInteger(day)||day<1||day>31)return res.status(400).json({error:'Informe salário e dia válidos.'});
+ const client=await pool.connect();try{await client.query('BEGIN');
+ await client.query('UPDATE usuarios SET pagamento_dia=$1 WHERE id=$2',[day,req.session.userId]);
+ await client.query(`INSERT INTO dados_usuario(usuario_id,tipo,conteudo) VALUES($1,'planning',$2::jsonb) ON CONFLICT(usuario_id,tipo) DO UPDATE SET conteudo=jsonb_set(dados_usuario.conteudo,'{salaryCents}',to_jsonb($3::bigint)), atualizado_em=NOW()`,[req.session.userId,JSON.stringify({version:1,salaryCents,percents:[50,20,10,10,10],items:{}}),salaryCents]);
+ await client.query('COMMIT');res.json({ok:true});}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+}));
 app.get('/api/data/:type', logged, wrap(async (req, res) => {
   if (!['planning', 'goals'].includes(req.params.type)) return res.sendStatus(404);
   const { rows } = await pool.query('SELECT conteudo FROM dados_usuario WHERE usuario_id=$1 AND tipo=$2', [req.session.userId, req.params.type]);
@@ -118,18 +131,19 @@ app.get('/api/status-banco', wrap(async (_req, res) => {
 }));
 financeRoutes(app,logged,wrap);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
-app.get(['/', '/index.html'], (_req, res) => res.sendFile(path.join(root,'pages','landing.html')));
-const legacyPages = { 'configuracoes': 'perfil', 'jornada': 'inicio', 'boas-vindas': 'inicio', 'conquistas': 'metas' };
+app.get(['/', '/index.html'], (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(root,'pages','landing.html')));
+const legacyPages = { 'configuracoes': 'perfil', 'jornada': 'inicio', 'conquistas': 'metas' };
 for (const [oldPage, target] of Object.entries(legacyPages)) {
   app.get('/pages/' + oldPage + '.html', (_req, res) => res.redirect('/pages/' + target + '.html'));
 }
-app.get(['/pages/inicio.html', '/pages/planejamento.html', '/pages/despesas.html', '/pages/metas.html', '/pages/perfil.html'], (req, res, next) => {
+app.get(['/pages/inicio.html', '/pages/planejamento.html', '/pages/despesas.html', '/pages/metas.html', '/pages/perfil.html', '/pages/receitas.html', '/pages/boas-vindas.html'], (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
   if (!req.session.userId) return res.redirect('/pages/login.html');
   next();
 });
-app.get('/sw.js', (_req,res)=>res.set('Cache-Control','no-cache').sendFile(path.join(root,'assets','sw.js')));
+app.get('/sw.js', (_req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(root,'assets','sw.js')));
 for (const dir of ['pages', 'css', 'js', 'assets']) {
-  app.use('/' + dir, express.static(path.join(root, dir), { dotfiles: 'deny', index: false, maxAge: dir === 'pages' ? 0 : '1h' }));
+  app.use('/' + dir, express.static(path.join(root, dir), { dotfiles: 'deny', index: false, maxAge: 0, setHeaders(res) { if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'no-cache, must-revalidate'); } }));
 }
 app.use((err, _req, res, _next) => {
   console.error('Erro de API:', err);

@@ -24,3 +24,5 @@ CREATE TABLE IF NOT EXISTS cadastro_pendente (
  senha_hash VARCHAR(255) NOT NULL, codigo_hash CHAR(64) NOT NULL,
  expira TIMESTAMPTZ NOT NULL, reenviar_apos TIMESTAMPTZ NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0
 );
+
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS pagamento_dia INTEGER CHECK (pagamento_dia BETWEEN 1 AND 31);

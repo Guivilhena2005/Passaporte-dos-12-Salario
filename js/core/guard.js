@@ -4,6 +4,10 @@ try {
  const user=await currentUser();
  if(!user){window.location.replace(loginUrl.href)}
  else {
+   const setupResponse=await fetch('/api/setup',{cache:'no-store'});
+   if(!setupResponse.ok)throw Error('Não foi possível consultar a configuração inicial.');
+   const setup=(await setupResponse.json()).data;
+   if(!setup&&!location.pathname.endsWith('/boas-vindas.html')){location.replace('/pages/boas-vindas.html');}else{
    sessionStorage.setItem('passaporte12:activeUser',user.id);
    document.documentElement.classList.add('auth-ready');
    const name=document.getElementById('account-name');
@@ -20,5 +24,6 @@ try {
      exit.addEventListener('click',async()=>{exit.disabled=true;try{await logout()}catch(e){nav.querySelector('.account-status').textContent=e.message;exit.disabled=false}});
    }
 
+ }
  }
 } catch(e){document.documentElement.classList.add('auth-ready');document.body.innerHTML='<main style="max-width:600px;margin:15vh auto;padding:25px;font:16px system-ui"><h1>Configuração de autenticação necessária</h1><p id="auth-error"></p><a href="'+loginUrl.href+'">Ir para login</a></main>';document.getElementById('auth-error').textContent=e.message}
