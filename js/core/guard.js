@@ -1,11 +1,10 @@
 import {currentUser,logout} from './auth.js';
 const loginUrl=new URL('../../pages/login.html',import.meta.url);
 try {
- const user=await currentUser();
+ const [user, setupResponse]=await Promise.all([currentUser(), fetch('/api/setup',{cache:'no-store'}).catch(()=>null)]);
  if(!user){window.location.replace(loginUrl.href)}
  else {
-   const setupResponse=await fetch('/api/setup',{cache:'no-store'});
-   if(!setupResponse.ok)throw Error('Não foi possível consultar a configuração inicial.');
+   if(!setupResponse?.ok)throw Error('Não foi possível consultar a configuração inicial.');
    const setup=(await setupResponse.json()).data;
    if(!setup&&!location.pathname.endsWith('/boas-vindas.html')){location.replace('/pages/boas-vindas.html');}else{
    sessionStorage.setItem('passaporte12:activeUser',user.id);

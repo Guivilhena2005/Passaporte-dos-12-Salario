@@ -25,7 +25,24 @@
     scan();const root=document.querySelector('.shell');if(root)new MutationObserver(records=>{for(const r of records)for(const n of r.removedNodes)if(n.nodeType===1){observer.unobserve(n);n.querySelectorAll('.motion-reveal').forEach(el=>observer.unobserve(el));}scan();}).observe(root,{childList:true,subtree:true});
     reduced.addEventListener('change',()=>{if(reduced.matches){observer.disconnect();document.querySelectorAll('.motion-away').forEach(el=>el.classList.remove('motion-away'));}});
   }
-  let leaving=false;
-  addEventListener('pageshow',()=>{leaving=false;document.documentElement.classList.remove('motion-leaving');});
-  document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||reduced.matches||leaving)return;const a=e.target.closest('a[href]');if(!a||a.hasAttribute('download')||(a.target&&a.target!=='_self'))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||!/^https?:$/.test(u.protocol)||(u.pathname===location.pathname&&u.search===location.search))return;e.preventDefault();leaving=true;document.documentElement.classList.add('motion-leaving');setTimeout(()=>location.assign(u.href),140);});
+  // Warm only public static modules, never user data or authenticated HTML.
+  const modules = {'inicio.html':'inicio.js','receitas.html':'receitas.js','planejamento.html':'planejamento.js','despesas.html':'despesas.js','metas.html':'goals/goals-page.js','perfil.html':'profile.js'};
+  const warmed = new Set();
+  function warm(event) {
+    if (navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
+    const a = event.target.closest?.('.site-header a[href]');
+    if (!a) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || url.pathname === location.pathname || !url.pathname.startsWith('/pages/')) return;
+    const module = modules[url.pathname.split('/').pop()];
+    if (!module || warmed.has(module)) return;
+    warmed.add(module);
+    const link = document.createElement('link');
+    link.rel = 'modulepreload'; link.href = '/js/modules/' + module;
+    document.head.append(link);
+  }
+  document.addEventListener('pointerover', warm, {passive:true});
+  document.addEventListener('focusin', warm);
+  document.addEventListener('touchstart', warm, {passive:true});
+  // Native navigation: no artificial delay, preserves history and unsaved-form guards.
 })();

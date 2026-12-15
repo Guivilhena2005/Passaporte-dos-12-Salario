@@ -31,3 +31,13 @@
 .site-header nav a.active{animation:app-card-in .25s ease-out}
 @media(hover:hover){.shell :is(.finance-card,.goal-card,.stat):hover{box-shadow:0 8px 24px #064ca81c}.site-header nav a:hover{translate:2px 0}}
 }
+
+/* Faster native page transitions, with fallback on older browsers. */
+@media (prefers-reduced-motion:no-preference) {
+  body>main { animation-duration:150ms; }
+  .shell :is(.finance-card,.goal-card,.stat,.finance-line,.awards-grid article,.profile-banner,.habit-feature) { animation-duration:180ms; animation-delay:0ms; }
+  .motion-reveal { transition-duration:220ms; }
+  .site-header nav a.active { animation-duration:150ms; }
+}
+html.reduce-motion body>main, html.reduce-motion .shell * { animation:none!important; transition:none!important; }
+html.reduce-motion .motion-away { opacity:1; translate:none; }
