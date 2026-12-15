@@ -7,3 +7,27 @@
 @keyframes motion-out{to{opacity:0;translate:0 -6px}}
 @media(prefers-reduced-motion:no-preference){body>main{animation:motion-in .35s ease both}html.motion-leaving body>main{animation:motion-out .14s ease both}.motion-reveal{transition:opacity .45s ease,translate .45s cubic-bezier(.2,.7,.2,1)}.motion-reveal.motion-away{opacity:0;translate:0 var(--motion-offset,18px)}.motion-reveal:focus-within{opacity:1;translate:0 0}.button,button,.site-header nav a,.pots article,.feature-grid article{transition:background-color .2s,color .2s,box-shadow .2s,translate .2s}.button:hover,.pots article:hover,.feature-grid article:hover{translate:0 -2px}.site-header{transition:width .25s ease,padding .25s ease}.site-header+.shell{transition:margin-left .25s ease,max-width .25s ease}}
 @media(prefers-reduced-motion:reduce){.landing-nav,.landing-nav nav a,.landing-nav nav a:after{transition:none}html{scroll-behavior:auto!important}}
+
+/* Motion in authenticated screens; never changes financial values. */
+.plan-motion-track{height:7px;border-radius:20px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden;margin:12px 0}
+.plan-motion-fill{height:100%;width:0;background:#589df5;border-radius:inherit}
+@keyframes app-card-in{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes app-progress-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes app-details-in{from{opacity:0;translate:0 -5px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+.shell :is(.finance-card,.goal-card,.stat,.finance-line,.awards-grid article,.profile-banner,.habit-feature){animation:app-card-in .32s cubic-bezier(.2,.7,.2,1) backwards;transition:opacity .35s,translate .35s,box-shadow .2s,border-color .2s}
+.shell :is(.finance-card,.goal-card,.stat,.finance-line):nth-child(2){animation-delay:40ms}
+.shell :is(.finance-card,.goal-card,.stat,.finance-line):nth-child(3){animation-delay:80ms}
+.shell :is(.finance-card,.goal-card,.stat,.finance-line):nth-child(4){animation-delay:120ms}
+.shell :is(.finance-card,.goal-card,.stat,.finance-line):nth-child(5){animation-delay:160ms}
+.shell :is(.progress-fill,.plan-motion-fill){transform-origin:left;animation:app-progress-in .5s ease-out;transition:width .35s ease}
+.shell progress{transform-origin:left;animation:app-progress-in .45s ease-out}
+.shell details[open]>:not(summary){animation:app-details-in .23s ease-out}
+.shell :is(input,select,textarea){transition:border-color .2s,box-shadow .2s,background-color .2s}
+.shell :is(input,select,textarea):focus-visible{outline:2px solid #589df5;outline-offset:2px}
+.shell :is(button,.btn):active{scale:.97}
+.shell :is(button,.btn){transition:scale .15s,background-color .2s,color .2s,box-shadow .2s}
+.site-header nav a{transition:background-color .22s,color .22s,translate .22s}
+.site-header nav a.active{animation:app-card-in .25s ease-out}
+@media(hover:hover){.shell :is(.finance-card,.goal-card,.stat):hover{box-shadow:0 8px 24px #064ca81c}.site-header nav a:hover{translate:2px 0}}
+}

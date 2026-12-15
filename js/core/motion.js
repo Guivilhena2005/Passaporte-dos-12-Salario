@@ -20,9 +20,9 @@
   }
   if ('IntersectionObserver' in window && !reduced.matches) {
     const observer = new IntersectionObserver(entries=>{for(const e of entries){const el=e.target;if(e.isIntersecting)el.classList.remove('motion-away');else{el.style.setProperty('--motion-offset',e.boundingClientRect.top<0?'-18px':'18px');el.classList.add('motion-away');}}},{threshold:0});
-    const selector='.landing-nav~main section:not(.hero) > h2,.landing-nav~main section:not(.hero) > p,.pots article,.feature-grid article,.faq details,.install-section > div,.shell .intro,.shell .card,.shell .stat-card';
+    const selector='.landing-nav~main section:not(.hero) > h2,.landing-nav~main section:not(.hero) > p,.pots article,.feature-grid article,.faq details,.install-section > div,.shell .intro,.shell .card,.shell .stat-card,.shell .finance-card,.shell .goal-card,.shell .stat,.shell .finance-line,.shell .awards-grid article,.shell .profile-banner,.shell .profile-grid > .section,.shell .category-chart > div,.shell .cycle-grid > span,.shell .habit-feature,.shell .section > h2';
     const scan=()=>document.querySelectorAll(selector).forEach(el=>{if(!el.classList.contains('motion-reveal')){el.classList.add('motion-reveal');observer.observe(el);}});
-    scan();const root=document.querySelector('#finance-root');if(root)new MutationObserver(scan).observe(root,{childList:true,subtree:true});
+    scan();const root=document.querySelector('.shell');if(root)new MutationObserver(records=>{for(const r of records)for(const n of r.removedNodes)if(n.nodeType===1){observer.unobserve(n);n.querySelectorAll('.motion-reveal').forEach(el=>observer.unobserve(el));}scan();}).observe(root,{childList:true,subtree:true});
     reduced.addEventListener('change',()=>{if(reduced.matches){observer.disconnect();document.querySelectorAll('.motion-away').forEach(el=>el.classList.remove('motion-away'));}});
   }
   let leaving=false;
