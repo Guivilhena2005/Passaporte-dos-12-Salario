@@ -54,7 +54,16 @@ app.use(session({
 const limit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: 'draft-7', legacyHeaders: false,
   message: { error: 'Muitas tentativas. Aguarde alguns minutos.' } });
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const logged = (req, res, next) => req.session.userId ? next() : res.status(401).json({ error: 'Faça login para continuar.' });
+// O cabeçalho identifica a sessão esperada pela SPA, não autentica o usuário.
+const sameSession = (req, res, next) => {
+  const expected = req.get('X-Passaporte-User');
+  if (expected && expected !== String(req.session.userId))
+    return res.status(401).json({error:'A sessão foi alterada. Entre novamente.'});
+  next();
+};
+const logged = (req, res, next) => req.session.userId
+  ? sameSession(req,res,next)
+  : res.status(401).json({ error: 'Faça login para continuar.' });
 const validEmail = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 const publicUser = u => ({ id: String(u.id), name: u.nome, email: u.email });
 const establishSession = (req, res, user, status = 200) => {
@@ -78,13 +87,13 @@ app.post('/api/auth/login', limit, wrap(async (req, res) => {
   establishSession(req, res, rows[0]);
 }));
 
-app.get('/api/auth/me', wrap(async (req, res) => {
+app.get('/api/auth/me', sameSession, wrap(async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Não autenticado.' });
   const { rows } = await pool.query('SELECT id,nome,email FROM usuarios WHERE id=$1', [req.session.userId]);
   if (!rows.length) return res.status(401).json({ error: 'Não autenticado.' });
   res.json({ user: publicUser(rows[0]) });
 }));
-app.post('/api/auth/logout', (req, res) => req.session.destroy(err => {
+app.post('/api/auth/logout', sameSession, (req, res) => req.session.destroy(err => {
   if (err) return res.status(500).json({ error: 'Não foi possível sair.' });
   res.clearCookie('passaporte.sid', { path: '/' });
   res.json({ ok: true });

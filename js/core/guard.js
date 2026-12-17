@@ -1,3 +1,5 @@
+import {startSession,cache} from './api-cache.js';
+import {startRouter} from './router.js';
 import {currentUser,logout} from './auth.js';
 const loginUrl=new URL('../../pages/login.html',import.meta.url);
 try {
@@ -8,6 +10,7 @@ try {
    const setup=(await setupResponse.json()).data;
    if(!setup&&!location.pathname.endsWith('/boas-vindas.html')){location.replace('/pages/boas-vindas.html');}else{
    sessionStorage.setItem('passaporte12:activeUser',user.id);
+   startSession(user);
    document.documentElement.classList.add('auth-ready');
    const name=document.getElementById('account-name');
    if(name) name.textContent=user.name;
@@ -20,8 +23,9 @@ try {
      nav.querySelector('.account-avatar').textContent=initials;
      nav.querySelector('.account-copy strong').textContent=user.name||'Minha conta';
      const exit=nav.querySelector('.account-exit');
-     exit.addEventListener('click',async()=>{exit.disabled=true;try{await logout()}catch(e){nav.querySelector('.account-status').textContent=e.message;exit.disabled=false}});
+     exit.addEventListener('click',async()=>{if(cache.pending){alert('Aguarde o salvamento.');return;}exit.disabled=true;try{await logout()}catch(e){nav.querySelector('.account-status').textContent=e.message;exit.disabled=false}});
    }
+   startRouter(user);
 
  }
  }

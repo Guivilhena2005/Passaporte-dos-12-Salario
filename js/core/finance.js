@@ -1,4 +1,9 @@
-export async function api(type,id,method='GET',body){const r=await fetch('/api/finance/'+type+(id?'/'+encodeURIComponent(id):''),{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('Não foi possível concluir a operação.');return (await r.json()).data;}
+import {readData,writeData} from './api-cache.js';
+export async function api(type,id,method='GET',body){
+  const key='/finance/'+type, path=key+(id?'/'+encodeURIComponent(id):'');
+  if(method==='GET')return readData(path);
+  return (await writeData(path,key,{method,body:body?JSON.stringify(body):undefined})).data;
+}
 export const put=(t,r)=>api(t,r.id,'PUT',r);
 export const remove=(t,id)=>api(t,id,'DELETE');
 export const today=()=>new Date().toLocaleDateString('sv-SE');

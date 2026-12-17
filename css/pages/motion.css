@@ -41,3 +41,7 @@
 }
 html.reduce-motion body>main, html.reduce-motion .shell * { animation:none!important; transition:none!important; }
 html.reduce-motion .motion-away { opacity:1; translate:none; }
+
+/* SPA: sidebar stays mounted and only the content animates. */
+@media(prefers-reduced-motion:no-preference){body>main.shell{animation-fill-mode:backwards;animation-duration:120ms}.shell .finance-card,.shell .goal-card{animation-duration:140ms}}
+.shell[aria-busy=true] {cursor:progress;}

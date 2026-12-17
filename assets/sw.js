@@ -1,4 +1,4 @@
-const CACHE = 'passaporte-static-network-v8-fast-nav';
+const CACHE = 'passaporte-static-network-v9-spa';
 const STATIC = /^\/(css|js|assets)\//;
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());

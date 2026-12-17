@@ -1,3 +1,4 @@
+import {announceSessionChange} from '../../core/api-cache.js';
 import {currentUser,login} from '../../core/auth.js';
 const $=id=>document.getElementById(id);let mode='login';
 function message(t,ok=false){$('feedback').textContent=t;$('feedback').className=ok?'feedback ok':'feedback'}
@@ -12,7 +13,7 @@ function showCode(){ $('form').hidden=true; $('switch-mode').hidden=true;verific
 function codeMessage(t){$('code-feedback').textContent=t;}
 let timer;function cooldown(){clearInterval(timer);let left=60;const b=$('resend-code');b.disabled=true;b.textContent='Reenviar em '+left+'s';timer=setInterval(()=>{left--;b.textContent=left?'Reenviar em '+left+'s':'Reenviar código';if(!left){clearInterval(timer);b.disabled=false;}},1000);}
 $('form').addEventListener('submit',async e=>{e.preventDefault();$('submit').disabled=true;message('');try{const email=$('email').value.trim(),password=$('password').value;if(mode==='signup'){if(password!==$('confirm-password').value)throw Error('As senhas não coincidem.');pending={name:$('name').value.trim(),email,password};challengeId=(await post('register',pending)).challengeId;showCode();cooldown();}else{await login(email,password);location.replace('/pages/inicio.html');}}catch(err){message(err.message)}finally{$('submit').disabled=false}});
-verification.addEventListener('submit',async e=>{e.preventDefault();const b=verification.querySelector('[type=submit]');b.disabled=true;try{await post('verify-email',{challengeId,code:$('email-code').value});pending=null;location.replace('/pages/inicio.html');}catch(err){codeMessage(err.message)}finally{b.disabled=false}});
+verification.addEventListener('submit',async e=>{e.preventDefault();const b=verification.querySelector('[type=submit]');b.disabled=true;try{await post('verify-email',{challengeId,code:$('email-code').value});pending=null;announceSessionChange();location.replace('/pages/inicio.html');}catch(err){codeMessage(err.message)}finally{b.disabled=false}});
 $('resend-code').addEventListener('click',async()=>{const b=$('resend-code');b.disabled=true;try{challengeId=(await post('register',pending)).challengeId;codeMessage('Novo código enviado.');cooldown();}catch(err){codeMessage(err.message);b.disabled=false;}});
 $('cancel-code').addEventListener('click',()=>{pending=null;challengeId=null;clearInterval(timer);verification.hidden=true;$('form').hidden=false;$('switch-mode').hidden=false;setMode('signup');});
 currentUser().then(u=>{if(u)location.replace('/pages/inicio.html')});setMode(new URLSearchParams(location.search).get('mode')==='signup'?'signup':'login');
