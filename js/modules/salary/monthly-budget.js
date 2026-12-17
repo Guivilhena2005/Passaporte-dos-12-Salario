@@ -26,15 +26,28 @@ export function validIncomeAllocation(r){
   if(r.distribution!=='manual')return !r.allocations;
   return Array.isArray(r.allocations)&&r.allocations.length===5&&r.allocations.every(validMoney)&&sum(r.allocations)<=r.amount;
 }
-export function validCycle(r){
-  if(!r||!validMonth(r.month)||r.id!==r.month||!validMoney(r.salary)||r.salary===0)return false;
-  if(r.percents===undefined)return true; // historical salary-only record
-  if(!validPercents(r.percents)||!r.items||typeof r.items!=='object'||Array.isArray(r.items)||Object.keys(r.items).some(k=>!KEYS.includes(k)))return false;
-  if(!Object.values(r.items).every(list=>Array.isArray(list)&&list.length<=100&&list.every(x=>x&&typeof x.id==='string'&&x.id.length<=150&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=150&&validMoney(x.amount)&&
-      (x.description===undefined||typeof x.description==='string'&&x.description.length<=300)&&(x.target===undefined||validMoney(x.target)))))return false;
-  return Array.isArray(r.transfers)&&r.transfers.length<=500&&r.transfers.every(t=>t&&KEYS.includes(t.from)&&KEYS.includes(t.to)&&t.from!==t.to&&validMoney(t.amount)&&t.amount>0)&&
-    typeof r.carryFromPrevious==='boolean'&&(r.closedAt===null||typeof r.closedAt==='string'&&Number.isFinite(Date.parse(r.closedAt)))&&typeof r.checkin==='string'&&r.checkin.length<=1000;
+export function cycleValidationError(r){
+  if(!r||!validMonth(r.month)||r.id!==r.month)return 'Mês ou identificador do ciclo inválido.';
+  if(!validMoney(r.salary)||r.salary===0)return 'Informe um salário previsto maior que zero no ciclo antes de adicionar itens.';
+  if(r.percents===undefined)return null; // historical salary-only record
+  if(!validPercents(r.percents))return 'Os cinco percentuais precisam ser válidos e somar no máximo 100%.';
+  if(!r.items||typeof r.items!=='object'||Array.isArray(r.items)||Object.keys(r.items).some(k=>!KEYS.includes(k)))return 'Os itens precisam pertencer a um dos cinco potes.';
+  for(const [key,list] of Object.entries(r.items)){
+    const label=POTS.find(p=>p.key===key).name;
+    if(!Array.isArray(list)||list.length>100)return 'O pote '+label+' aceita até 100 itens.';
+    for(const x of list){
+      if(!x||typeof x.id!=='string'||!x.id.trim()||x.id.length>150)return 'Identificador de item inválido no pote '+label+'.';
+      if(typeof x.name!=='string'||!x.name.trim()||x.name.length>150)return 'Informe um nome válido para o item do pote '+label+'.';
+      if(!validMoney(x.amount))return 'Valor previsto inválido no pote '+label+'.';
+      if(x.description!==undefined&&(typeof x.description!=='string'||x.description.length>300))return 'A descrição do item deve ter até 300 caracteres no pote '+label+'.';
+      if(x.target!==undefined&&!validMoney(x.target))return 'Valor-alvo do item inválido no pote '+label+'.';
+    }
+  }
+  if(!Array.isArray(r.transfers)||r.transfers.length>500||!r.transfers.every(t=>t&&KEYS.includes(t.from)&&KEYS.includes(t.to)&&t.from!==t.to&&validMoney(t.amount)&&t.amount>0))return 'Transferências do ciclo inválidas ou limite de 500 atingido.';
+  if(typeof r.carryFromPrevious!=='boolean'||!(r.closedAt===null||typeof r.closedAt==='string'&&Number.isFinite(Date.parse(r.closedAt)))||typeof r.checkin!=='string'||r.checkin.length>1000)return 'Dados de encerramento ou reflexão do ciclo inválidos.';
+  return null;
 }
+export function validCycle(r){return cycleValidationError(r)===null;}
 function monthRows(rows,month){return rows.filter(r=>String(r.date||'').startsWith(month+'-'));}
 export function budgetSummary(planning,cycles,expenses,income,month,override=null){
   const plan=override||monthPlan(planning,cycles,month);

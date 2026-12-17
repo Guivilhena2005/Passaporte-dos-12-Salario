@@ -1,4 +1,5 @@
-import {validCycle,validIncomeAllocation,DEFAULT_PERCENT,validPercents,validMoney,validMonth,KEYS} from '../js/modules/salary/monthly-budget.js';
+import {expenseValidationError} from '../js/modules/expenses/expense-record.js';
+import {validCycle,cycleValidationError,validIncomeAllocation,DEFAULT_PERCENT,validPercents,validMoney,validMonth,KEYS} from '../js/modules/salary/monthly-budget.js';
 import {pool} from './db.js';
 const types=['expenses','recurring','habits','contributions','awards','cycles','income'];
 const money=v=>Number.isSafeInteger(v)&&v>0&&v<=999999999999;
@@ -6,7 +7,7 @@ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.pa
 const name=v=>typeof v==='string'&&v.trim().length>0&&v.length<=150;
 const pots=['','preciso','quero','sonho','protejo','cresco'];
 const cats=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Outros'];
-export function validRecord(t,r){if(!r||!name(r.id))return false;switch(t){case 'income':return name(r.name)&&money(r.amount)&&date(r.date)&&validIncomeAllocation(r);case 'expenses':return name(r.name)&&money(r.amount)&&date(r.date)&&cats.includes(r.category)&&pots.includes(r.pot)&&typeof r.note==='string'&&r.note.length<=500&&(r.plannedItemId===undefined||name(r.plannedItemId));case 'recurring':return (r.pot===undefined||pots.includes(r.pot))&&name(r.name)&&money(r.amount)&&date(r.start)&&Number.isInteger(r.day)&&r.day>=1&&r.day<=31&&cats.includes(r.category)&&['active','paused','closed'].includes(r.status);case 'habits':return (r.end===undefined||(date(r.end)&&r.end>=r.start))&&name(r.name)&&date(r.start)&&['daily','weekly'].includes(r.frequency)&&['active','paused','closed'].includes(r.status)&&Array.isArray(r.checkins)&&r.checkins.every(d=>date(d)&&d>=r.start)&&new Set(r.checkins).size===r.checkins.length;case 'contributions':return name(r.goalId)&&money(r.amount)&&date(r.date);case 'awards':return name(r.name)&&date(r.date);case 'cycles':return validCycle(r);default:return false;}}
+export function validRecord(t,r){if(!r||!name(r.id))return false;switch(t){case 'income':return name(r.name)&&money(r.amount)&&date(r.date)&&validIncomeAllocation(r);case 'expenses':return expenseValidationError(r)===null;case 'recurring':return (r.pot===undefined||pots.includes(r.pot))&&name(r.name)&&money(r.amount)&&date(r.start)&&Number.isInteger(r.day)&&r.day>=1&&r.day<=31&&cats.includes(r.category)&&['active','paused','closed'].includes(r.status);case 'habits':return (r.end===undefined||(date(r.end)&&r.end>=r.start))&&name(r.name)&&date(r.start)&&['daily','weekly'].includes(r.frequency)&&['active','paused','closed'].includes(r.status)&&Array.isArray(r.checkins)&&r.checkins.every(d=>date(d)&&d>=r.start)&&new Set(r.checkins).size===r.checkins.length;case 'contributions':return name(r.goalId)&&money(r.amount)&&date(r.date);case 'awards':return name(r.name)&&date(r.date);case 'cycles':return validCycle(r);default:return false;}}
 // Preserve previous planning items as planned amounts in the last known cycle.
 async function migratePlanning(userId){
  const client=await pool.connect();
@@ -39,7 +40,11 @@ export function financeRoutes(app,logged,wrap){
  }));
  app.put('/api/finance/:type/:id',logged,wrap(async(req,res)=>{
   const t=req.params.type,r=req.body,userId=req.session.userId;
-  if(!types.includes(t)||r?.id!==req.params.id||!validRecord(t,r))return res.status(400).json({error:'Registro inválido.'});
+  if(!types.includes(t)||r?.id!==req.params.id)return res.status(400).json({error:'Tipo ou identificador do registro inválido.'});
+  if(!validRecord(t,r)){
+    const error=t==='expenses'?expenseValidationError(r):t==='cycles'?cycleValidationError(r):null;
+    return res.status(400).json({error:error||'Registro inválido.'});
+  }
   const client=await pool.connect();
   try{
     await client.query('BEGIN');

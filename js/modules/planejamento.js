@@ -1,8 +1,9 @@
+import {fillPlannedExpenseForm,makePlannedExpense} from './expenses/expense-record.js';
 import {loadData} from '../core/auth.js';
 import {POTS} from '../config/constants.js';
 import {toCents,distribute} from './salary/balance.js';
 import {api,put,today,uid,esc,money,categories,options} from '../core/finance.js';
-import {KEYS,monthPlan,budgetSummary,previousMonth,goalPot,validPercents} from './salary/monthly-budget.js';
+import {KEYS,monthPlan,budgetSummary,previousMonth,goalPot,validPercents,cycleValidationError} from './salary/monthly-budget.js';
 
 export async function mount(view,context){
   const root=view.querySelector('#finance-root'), $=id=>root.querySelector('#'+CSS.escape(id));
@@ -10,7 +11,7 @@ export async function mount(view,context){
     loadData('planning'),api('cycles'),api('expenses'),api('income'),loadData('goals'),api('contributions')]);
   if(context.signal.aborted)return;
   const current=today().slice(0,7);
-  let month=current, state=monthPlan(planning,cycles,month), pending=false, failed=false, draft=null, saveMessage='Salvamento automático ativo';
+  let month=current, state=monthPlan(planning,cycles,month), pending=false, failed=false, draft=null, expenseSaving=false, saveMessage='Salvamento automático ativo';
   const monthLabel=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
   const name=k=>POTS.find(p=>p.key===k)?.name||k;
   const potSelect=()=>POTS.map(p=>'<option value="'+p.key+'">'+p.name+'</option>').join('');
@@ -18,14 +19,15 @@ export async function mount(view,context){
   function storeCycle(value){const i=cycles.findIndex(c=>c.month===value.month);if(i<0)cycles.push(value);else cycles[i]=value;}
   async function persist(next){
     if(pending)return;
+    const error=cycleValidationError(next);if(error)throw Error(error);
     draft=structuredClone(next);pending=true;failed=false;saveMessage='Salvando no banco…';render();
     try{
       await put('cycles',draft);storeCycle(draft);state=structuredClone(draft);draft=null;saveMessage='Salvo no banco de dados.';status(saveMessage);
     }catch(e){failed=true;saveMessage='Não foi possível salvar. '+e.message;status(saveMessage,true);}
     finally{pending=false;render();}
   }
-  context.canLeave=()=>!pending&&!failed;
-  window.addEventListener('beforeunload',e=>{if(pending||failed){e.preventDefault();e.returnValue='';}},{signal:context.signal});
+  context.canLeave=()=>!pending&&!failed&&!expenseSaving;
+  window.addEventListener('beforeunload',e=>{if(pending||failed||expenseSaving){e.preventDefault();e.returnValue='';}},{signal:context.signal});
   function render(){
     const open=[...root.querySelectorAll('details[open]')].map(x=>x.id);
     const s=draft||state,b=budgetSummary(planning,cycles,expenses,income,month,s),locked=pending||failed||!!s.closedAt;
@@ -61,7 +63,8 @@ export async function mount(view,context){
       <form id="checkin" class="finance-form"><label>Reflexão do mês<textarea name="checkin" maxlength="1000" ${disabled}>${esc(s.checkin)}</textarea></label><button class="btn outline" ${disabled}>Salvar reflexão</button></form>
       <button id="close-cycle" class="btn ${s.closedAt?'outline':'primary'}" ${pending||failed?'disabled':''}>${s.closedAt?'Reabrir ciclo':'Encerrar ciclo'}</button><p class="finance-note">O encerramento preserva o planejamento; receitas e despesas continuam refletindo os registros reais.</p></section>
       <section class="section"><h2>Histórico de ciclos</h2><div class="budget-history">${monthOptions.filter(m=>m<=current).map(m=>{const c=monthPlan(planning,cycles,m),x=budgetSummary(planning,cycles,expenses,income,m);return '<button class="budget-history-row" data-month="'+m+'" '+(pending||failed?'disabled':'')+'><span>'+esc(monthLabel(m))+'</span><small>'+(c.closedAt?'Encerrado':cycles.some(z=>z.month===m)?'Em andamento':'Sem planejamento salvo')+'</small><b>'+money(x.budget)+' · saldo '+money(x.cashBalance)+'</b></button>'}).join('')}</div></section>
-      <dialog id="spend-dialog"><form id="spend-form" class="finance-form"><h2>Registrar gasto do item</h2><input type="hidden" name="item"><input type="hidden" name="pot"><label>Descrição<input name="name" required maxlength="150"></label><label>Valor realizado (R$)<input name="amount" required type="number" step=".01" min=".01"></label><label>Data<input name="date" required type="date" min="${month}-01" max="${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}"></label><label>Categoria<select name="category">${options(categories)}</select></label><button class="btn primary">Registrar despesa</button><button id="cancel-spend" type="button" class="btn outline">Cancelar</button></form></dialog>`;
+      <dialog id="spend-dialog"><form id="spend-form" class="finance-form"><h2>Registrar gasto do item</h2><input type="hidden" name="plannedItemId"><input type="hidden" name="pot"><label>Descrição<input name="name" required maxlength="150"></label><label>Valor realizado (R$)<input name="amount" required type="number" step=".01" min=".01"></label><label>Data<input name="date" required type="date" min="${month}-01" max="${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}"></label><label>Categoria<select name="category">${options(categories)}</select></label><p id="spend-status" role="status"></p><button class="btn primary" type="submit">Registrar despesa</button><button id="cancel-spend" type="button" class="btn outline">Cancelar</button></form></dialog>`;
+    $('spend-dialog').addEventListener('cancel',e=>{if(expenseSaving)e.preventDefault();});
     open.forEach(id=>$(id)?.setAttribute('open',''));
     if(context.url.hash)try{$(decodeURIComponent(context.url.hash.slice(1)))?.setAttribute('open','');}catch{}
   }
@@ -82,9 +85,15 @@ export async function mount(view,context){
   root.onsubmit=action(async e=>{
     e.preventDefault();if(pending||failed)return;const f=e.target,d=Object.fromEntries(new FormData(f)),next=structuredClone(state);
     if(f.id==='spend-form'){
-      if(!d.date.startsWith(month+'-'))throw Error('Escolha uma data do ciclo.');
-      const record={id:uid(),name:d.name.trim(),amount:toCents(d.amount),date:d.date,category:d.category,pot:d.pot,note:'',plannedItemId:d.item};
-      await put('expenses',record);expenses.push(record);render();return;
+      if(expenseSaving)return;
+      const message=$('spend-status'),button=f.querySelector('[type="submit"]');
+      expenseSaving=true;button.disabled=true;$('cancel-spend').disabled=true;message.textContent='Registrando despesa…';
+      try{
+        const record=makePlannedExpense(d,state,uid());
+        await put('expenses',record);expenses.push(record);render();
+      }catch(error){message.textContent=error.message;}
+      finally{expenseSaving=false;button.disabled=false;const cancel=$('cancel-spend');if(cancel)cancel.disabled=false;}
+      return;
     }
     if(state.closedAt)return;
     if(f.id==='transfer-form'){
@@ -103,13 +112,13 @@ export async function mount(view,context){
   });
   root.onclick=action(async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.id==='cancel-spend'){$('spend-dialog').close();return;}
+    if(b.id==='cancel-spend'){if(!expenseSaving)$('spend-dialog').close();return;}
     if(b.id==='retry-save'&&draft){await persist(draft);return;}
     if(b.id==='discard-save'){if(confirm('Descartar alteração ainda não salva?')){draft=null;failed=false;saveMessage='Alteração descartada';render();}return;}
-    if(pending||failed)return;
+    if(pending||failed||expenseSaving)return;
     if(b.dataset.month){changeMonth(b.dataset.month);return;}
     const next=structuredClone(state),k=b.dataset.pot;
-    if(b.dataset.itemSpend){const item=state.items[k].find(x=>x.id===b.dataset.itemSpend),f=$('spend-form');f.elements.item.value=item.id;f.elements.pot.value=k;f.elements.name.value=item.name;f.elements.amount.value=item.amount/100;f.elements.date.value=month===current?today():month+'-01';$('spend-dialog').showModal();return;}
+    if(b.dataset.itemSpend){const item=state.items[k]?.find(x=>x.id===b.dataset.itemSpend),f=$('spend-form');fillPlannedExpenseForm(f,item,k,month===current?today():month+'-01');$('spend-status').textContent='';$('spend-dialog').showModal();return;}
     if(b.id==='close-cycle'){if(!confirm(state.closedAt?'Reabrir o planejamento?':'Encerrar o planejamento deste mês?'))return;next.closedAt=state.closedAt?null:new Date().toISOString();}
     else if(state.closedAt)return;
     else if(b.id==='copy-previous'){const old=cycles.find(c=>c.month===previousMonth(month));if(!old)return;next.percents=(old.percents||planning.percents).slice();}
