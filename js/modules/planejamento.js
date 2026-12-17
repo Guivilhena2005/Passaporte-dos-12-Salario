@@ -1,12 +1,125 @@
-import {loadData,saveData} from '../core/auth.js';import {POTS,SCHEMA_VERSION} from '../config/constants.js';import {distribute,spendingSummary,toCents} from './salary/balance.js';import {api,put,today,uid,esc,money,cents,handle} from '../core/finance.js';
-export async function mount(view, context) {
-const $=id=>view.querySelector('#'+CSS.escape(id));
-const root=$('finance-root');let state,expenses;try{const [planning,records]=await Promise.all([loadData('planning'),api('expenses')]);state=planning||{version:SCHEMA_VERSION,salaryCents:0,percents:POTS.map(p=>p.percent),items:{}};expenses=records;}catch(e){root.textContent=e.message;throw e}if(context.signal.aborted)return;state.items??={};
-let queue=Promise.resolve(), pending=0, revision=0, failed=false;
-function status(message, retry=false){$('save-status').textContent=message;$('retry-save').hidden=!retry;}
-function persist(){const snapshot=structuredClone(state),id=++revision;pending++;failed=false;status('Salvando no banco de dados…');queue=queue.catch(()=>{}).then(async()=>{await saveData('planning',snapshot);if(snapshot.salaryCents>0)await put('cycles',{id:today().slice(0,7),month:today().slice(0,7),salary:snapshot.salaryCents});}).then(()=>{if(id===revision){failed=false;status('Salvo no banco de dados.');}},err=>{if(id===revision){failed=true;status('Não foi possível salvar: '+err.message,true);}}).finally(()=>pending--);return queue;}
-context.canLeave=()=>!pending&&!failed;
-window.addEventListener('beforeunload',e=>{if(pending||failed){e.preventDefault();e.returnValue='';}},{signal:context.signal});
-function render(){const opened=[...root.querySelectorAll('details[open]')].map(x=>x.id);root.innerHTML=`<section class="section"><h2>Seu salário</h2><form id="plan" class="finance-form"><label>Salário (R$)<input id="salary" type="number" min="0.01" step="0.01" required value="${state.salaryCents/100}"></label></form><p id="summary"></p><p id="save-status" role="status"></p><button type="button" id="retry-save" class="btn outline" hidden>Tentar novamente</button><p>Os itens dos potes contam como gastos mensais. Não registre o mesmo gasto novamente em Despesas. As alterações válidas são salvas automaticamente.</p></section><div class="finance-grid">${POTS.map((p,i)=>`<article class="finance-card pot-card pot-${i}"><h3>${p.name}</h3><label>Percentual <input class="percent" type="number" min="0" max="100" step="0.01" value="${state.percents[i]}" form="plan" required></label><p id="amount${i}"></p><p id="spent${i}"></p><div class="plan-motion-track" aria-hidden="true"><div id="plan-bar${i}" class="plan-motion-fill"></div></div><details id="${p.key}"><summary>Ver itens</summary><div class="finance-list">${(state.items[p.key]||[]).map(x=>`<div class="finance-line">${esc(x.name)} · ${money(x.amount)} <button class="btn outline" data-edit="${esc(x.id)}" data-pot="${p.key}">Editar</button><button class="btn outline" data-delete="${esc(x.id)}" data-pot="${p.key}">Excluir</button></div>`).join('')}</div><form class="finance-form item" data-pot="${p.key}"><label>Nome<input name="name" required maxlength="150"></label><label>Valor (R$)<input name="amount" type="number" min="0" step="0.01" required></label><label>Valor-alvo opcional<input name="target" type="number" min="0" step="0.01"></label><label>Descrição<input name="description" maxlength="300"></label><button class="btn outline">Adicionar item</button></form></details></article>`).join('')}</div>`;const update=()=>{try{const d=distribute(state.salaryCents,state.percents);$('summary').textContent=`Distribuído: ${money(d.total)} | Restante: ${money(d.difference)} | ${d.percentTotal.toFixed(2)}%`;const spending=spendingSummary(state,expenses,today().slice(0,7));POTS.forEach((p,i)=>{const spent=spending.byPot[p.key];$('amount'+i).textContent=money(d.amounts[i]);$('plan-bar'+i).style.width=Math.max(0,Math.min(100,d.amounts[i]>0?spent/d.amounts[i]*100:spent>0?100:0))+'%';$('spent'+i).textContent=`Realizado: ${money(spent)} · Disponível: ${money(d.amounts[i]-spent)}`})}catch(e){$('summary').textContent=e.message}};root.oninput=null;root.onchange=e=>{if(!e.target.matches('#salary,.percent'))return;try{const salary=toCents($('salary').value);if(!$('salary').value||salary<=0)throw Error('Informe um salário maior que zero.');const fields=[...root.querySelectorAll('.percent')];const percents=fields.map(x=>Number(x.value));if(fields.some(x=>x.value===''||!x.validity.valid))throw Error('Percentual inválido.');if(percents.reduce((a,b)=>a+b,0)>100+1e-9)throw Error('O total não pode ultrapassar 100%. Reduza outro pote primeiro.');state.salaryCents=salary;state.percents=percents;update();persist();}catch(err){$('salary').value=state.salaryCents/100;root.querySelectorAll('.percent').forEach((x,i)=>x.value=state.percents[i]);update();alert(err.message);}};update();$('plan').onsubmit=e=>{e.preventDefault();document.activeElement?.blur();};$('retry-save').onclick=()=>persist();opened.forEach(id=>$(id)?.setAttribute('open',''));if(pending)status('Salvando no banco de dados…');else if(failed)status('Alterações não salvas.',true);else status('Salvamento automático ativo.');root.querySelectorAll('.item').forEach(f=>f.onsubmit=handle(()=>{if(state.salaryCents<=0)throw Error('Informe o salário primeiro.');const d=new FormData(f),p=f.dataset.pot;(state.items[p]??=[]).push({id:uid(),name:d.get('name'),amount:cents(d.get('amount')),target:cents(d.get('target')),description:d.get('description')});render();persist();}));root.onclick=async e=>{const b=e.target.closest('[data-delete],[data-edit]');if(!b)return;const p=b.dataset.pot;if(b.dataset.delete){if(!confirm('Excluir item?'))return;state.items[p]=state.items[p].filter(x=>x.id!==b.dataset.delete)}else{const x=state.items[p].find(x=>x.id===b.dataset.edit);const n=prompt('Nome',x.name),v=prompt('Valor em reais',x.amount/100);if(n&&v!==null&&Number.isFinite(Number(v))&&Number(v)>=0){x.name=n;x.amount=cents(v)}else return}render();persist()};}render();if(context.url.hash)$(decodeURIComponent(context.url.hash.slice(1)))?.setAttribute('open','');
+import {loadData} from '../core/auth.js';
+import {POTS} from '../config/constants.js';
+import {toCents,distribute} from './salary/balance.js';
+import {api,put,today,uid,esc,money,categories,options} from '../core/finance.js';
+import {KEYS,monthPlan,budgetSummary,previousMonth,goalPot,validPercents} from './salary/monthly-budget.js';
 
+export async function mount(view,context){
+  const root=view.querySelector('#finance-root'), $=id=>root.querySelector('#'+CSS.escape(id));
+  const [planning,cycles,expenses,income,goals,contributions]=await Promise.all([
+    loadData('planning'),api('cycles'),api('expenses'),api('income'),loadData('goals'),api('contributions')]);
+  if(context.signal.aborted)return;
+  const current=today().slice(0,7);
+  let month=current, state=monthPlan(planning,cycles,month), pending=false, failed=false, draft=null, saveMessage='Salvamento automático ativo';
+  const monthLabel=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
+  const name=k=>POTS.find(p=>p.key===k)?.name||k;
+  const potSelect=()=>POTS.map(p=>'<option value="'+p.key+'">'+p.name+'</option>').join('');
+  const status=(msg,retry=false)=>{const el=$('save-status');if(el)el.textContent=msg;const b=$('retry-save');if(b)b.hidden=!retry;};
+  function storeCycle(value){const i=cycles.findIndex(c=>c.month===value.month);if(i<0)cycles.push(value);else cycles[i]=value;}
+  async function persist(next){
+    if(pending)return;
+    draft=structuredClone(next);pending=true;failed=false;saveMessage='Salvando no banco…';render();
+    try{
+      await put('cycles',draft);storeCycle(draft);state=structuredClone(draft);draft=null;saveMessage='Salvo no banco de dados.';status(saveMessage);
+    }catch(e){failed=true;saveMessage='Não foi possível salvar. '+e.message;status(saveMessage,true);}
+    finally{pending=false;render();}
+  }
+  context.canLeave=()=>!pending&&!failed;
+  window.addEventListener('beforeunload',e=>{if(pending||failed){e.preventDefault();e.returnValue='';}},{signal:context.signal});
+  function render(){
+    const open=[...root.querySelectorAll('details[open]')].map(x=>x.id);
+    const s=draft||state,b=budgetSummary(planning,cycles,expenses,income,month,s),locked=pending||failed||!!s.closedAt;
+    const disabled=locked?'disabled':'', goalMap=Object.fromEntries((goals||[]).map(g=>[g.id,g]));
+    const reserved=KEYS.map(k=>contributions.filter(c=>c.date.startsWith(month+'-')&&goalPot(goalMap[c.goalId],today())===k).reduce((a,c)=>a+c.amount,0));
+    const old=cycles.find(c=>c.month===previousMonth(month));
+    const monthOptions=[...new Set([current,month,...cycles.map(c=>c.month),...income.map(r=>r.date.slice(0,7)),...expenses.map(r=>r.date.slice(0,7))])].sort().reverse();
+    root.innerHTML=`
+      <div class="budget-toolbar"><label>Mês do planejamento <input id="budget-month" type="month" value="${month}" max="${current}" ${pending||failed?'disabled':''}></label><span class="budget-save" id="save-status" role="status">${esc(s.closedAt&&!pending&&!failed?'Ciclo encerrado':saveMessage)}</span><button id="retry-save" class="btn outline" ${failed?'':'hidden'}>Tentar novamente</button><button id="discard-save" class="btn outline" ${failed?'':'hidden'}>Descartar alteração</button></div>
+      <section class="budget-hero"><div><p>Orçamento previsto · ${esc(monthLabel(month))}</p><strong>${money(b.budget)}</strong><p>Salário base ${money(s.salary)} · Receitas extras ${money(b.extraTotal)}${b.carry?' · Saldo anterior '+money(b.carry):''}</p></div><div class="budget-hero-side"><span>Recebido de fato <b>${money(b.received)}</b></span><span>Saldo em caixa <b>${money(b.cashBalance)}</b></span></div></section>
+      <section class="budget-metrics"><article><small>Distribuído</small><strong>${money(b.allocated)}</strong></article><article><small>Sem distribuição</small><strong>${money(b.unallocated)}</strong></article><article><small>Realizado</small><strong>${money(b.actual)}</strong></article><article><small>Orçamento restante</small><strong class="${b.remaining<0?'budget-over':''}">${money(b.remaining)}</strong></article></section>
+      ${b.unclassified?'<p class="budget-notice">Existem '+money(b.unclassified)+' em receitas antigas sem classificação. Edite-as em <a href="receitas.html">Receitas</a> para indicar salário ou renda extra.</p>':''}
+      ${b.unassigned?'<p class="budget-notice">'+money(b.unassigned)+' em despesas sem pote. Classifique-as em <a href="despesas.html">Despesas</a>.</p>':''}
+      <section class="section budget-edit"><div class="budget-section-head"><div><h2>Distribuição do orçamento</h2><p>Ajuste os percentuais sem ultrapassar 100%.</p></div><button id="reset-percent" class="btn outline" ${disabled}>Restaurar sugestão</button></div>
+      <div class="budget-percent-head"><span>Percentuais distribuídos</span><strong id="percent-total">${s.percents.reduce((a,b)=>a+b,0).toFixed(2)}%</strong></div>
+      <div class="budget-stack">${POTS.map((p,i)=>'<span class="pot-'+i+'" style="width:'+s.percents[i]+'%"></span>').join('')}</div>
+      <div class="budget-pots">${POTS.map((p,i)=>{const allocated=b.amounts[i],spent=b.byPot[i],remain=allocated-spent,items=s.items[p.key]||[];return `
+      <article class="finance-card pot-card pot-${i}"><div class="budget-pot-heading"><h3>${p.name}</h3><strong>${money(allocated)}</strong></div>
+      <label class="budget-percent-label">Percentual <input data-percent="${i}" type="number" min="0" max="100" step="0.01" value="${s.percents[i]}" ${disabled}></label>
+      <div class="budget-progress" role="progressbar" aria-label="Uso do pote ${p.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,allocated?Math.round(spent/allocated*100):spent?100:0)}"><span style="width:${Math.min(100,allocated?spent/allocated*100:spent?100:0)}%"></span></div>
+      <div class="budget-pot-values"><span>Realizado <b>${money(spent)}</b></span><span>Disponível <b class="${remain<0?'budget-over':''}">${money(remain)}</b></span></div>
+      ${reserved[i]?'<p class="finance-note">Contribuições a metas: '+money(reserved[i])+' (não são despesas).</p>':''}
+      ${remain<0?'<p class="budget-over">Limite do pote ultrapassado.</p>':''}
+      <details id="${p.key}"><summary>Itens planejados · ${items.length}</summary>
+      <div class="budget-item-list">${items.map(x=>{const actual=expenses.filter(e=>e.date.startsWith(month+'-')&&e.plannedItemId===x.id&&e.pot===p.key).reduce((a,e)=>a+e.amount,0);return `<div class="budget-item"><b>${esc(x.name)}</b><span>Previsto: ${money(x.amount)} · Realizado: ${money(actual)}</span>${x.description?'<small>'+esc(x.description)+'</small>':''}<div class="finance-actions"><button class="btn outline" data-item-edit="${esc(x.id)}" data-pot="${p.key}" ${disabled}>Editar</button><button class="btn outline" data-item-delete="${esc(x.id)}" data-pot="${p.key}" ${disabled}>Excluir</button><button class="btn outline" data-item-spend="${esc(x.id)}" data-pot="${p.key}" ${pending||failed?'disabled':''}>Registrar gasto</button></div></div>`}).join('')||'<p>Nenhum item planejado.</p>'}</div>
+      <form class="finance-form budget-item-form" data-pot="${p.key}"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="150" required ${disabled}></label><label>Valor previsto (R$)<input name="amount" type="number" required min="0" max="9999999999.99" step="0.01" ${disabled}></label><label>Observação<input name="description" maxlength="300" ${disabled}></label><button class="btn outline" ${disabled}>Adicionar item</button></form></details></article>`}).join('')}</div></section>
+      <details id="budget-simulation" class="section"><summary>Simular um salário diferente</summary><p>Esta simulação não altera seu planejamento.</p><label class="budget-percent-label">Salário simulado (R$)<input id="simulated-salary" type="number" min="0" max="9999999999.99" step=".01" value="${s.salary/100}"></label><p class="budget-simulation-output" id="simulation-output">${POTS.map((p,i)=>p.name+': '+money(distribute(s.salary,s.percents).amounts[i])).join(' · ')}</p></details>
+      <section class="section"><h2>Transferência entre potes</h2><p>Transfira orçamento disponível sem mudar o salário ou os percentuais.</p><form class="finance-form" id="transfer-form"><label>Origem<select name="from" ${disabled}>${potSelect()}</select></label><label>Destino<select name="to" ${disabled}>${potSelect()}</select></label><label>Valor (R$)<input name="amount" type="number" min=".01" step=".01" required ${disabled}></label><button class="btn primary" ${disabled}>Transferir</button></form>
+      ${b.transferResults.map((t,i)=>'<div class="finance-line"><span>'+name(t.from)+' → '+name(t.to)+' · '+money(t.applied)+(t.applied<t.amount?' (ajustado ao orçamento atual)':'')+'</span><button class="btn outline" data-transfer-delete="'+i+'" '+disabled+'>Desfazer</button></div>').join('')}</section>
+      <section class="section"><h2>Ciclo salarial</h2><form class="finance-form" id="salary-form"><label>Salário previsto neste mês (R$)<input name="salary" type="number" required min=".01" max="9999999999.99" step=".01" value="${s.salary/100}" ${disabled}></label><button class="btn outline" ${disabled}>Atualizar salário do ciclo</button><button type="button" id="copy-previous" class="btn outline" ${!old||locked?'disabled':''}>Copiar distribuição anterior</button></form>
+      <label class="switch-row"><input id="carry" type="checkbox" ${s.carryFromPrevious?'checked':''} ${!old?.closedAt||locked?'disabled':''}> Aproveitar saldo positivo do ciclo anterior encerrado</label>
+      <p class="finance-note">O saldo anterior é distribuído conforme os percentuais atuais. O salário base dos próximos ciclos pode ser alterado no Perfil.</p>
+      <form id="checkin" class="finance-form"><label>Reflexão do mês<textarea name="checkin" maxlength="1000" ${disabled}>${esc(s.checkin)}</textarea></label><button class="btn outline" ${disabled}>Salvar reflexão</button></form>
+      <button id="close-cycle" class="btn ${s.closedAt?'outline':'primary'}" ${pending||failed?'disabled':''}>${s.closedAt?'Reabrir ciclo':'Encerrar ciclo'}</button><p class="finance-note">O encerramento preserva o planejamento; receitas e despesas continuam refletindo os registros reais.</p></section>
+      <section class="section"><h2>Histórico de ciclos</h2><div class="budget-history">${monthOptions.filter(m=>m<=current).map(m=>{const c=monthPlan(planning,cycles,m),x=budgetSummary(planning,cycles,expenses,income,m);return '<button class="budget-history-row" data-month="'+m+'" '+(pending||failed?'disabled':'')+'><span>'+esc(monthLabel(m))+'</span><small>'+(c.closedAt?'Encerrado':cycles.some(z=>z.month===m)?'Em andamento':'Sem planejamento salvo')+'</small><b>'+money(x.budget)+' · saldo '+money(x.cashBalance)+'</b></button>'}).join('')}</div></section>
+      <dialog id="spend-dialog"><form id="spend-form" class="finance-form"><h2>Registrar gasto do item</h2><input type="hidden" name="item"><input type="hidden" name="pot"><label>Descrição<input name="name" required maxlength="150"></label><label>Valor realizado (R$)<input name="amount" required type="number" step=".01" min=".01"></label><label>Data<input name="date" required type="date" min="${month}-01" max="${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}"></label><label>Categoria<select name="category">${options(categories)}</select></label><button class="btn primary">Registrar despesa</button><button id="cancel-spend" type="button" class="btn outline">Cancelar</button></form></dialog>`;
+    open.forEach(id=>$(id)?.setAttribute('open',''));
+    if(context.url.hash)try{$(decodeURIComponent(context.url.hash.slice(1)))?.setAttribute('open','');}catch{}
+  }
+  const changeMonth=m=>{if(pending||failed||!/^\d{4}-\d{2}$/.test(m)||m>current)return;month=m;state=monthPlan(planning,cycles,month);draft=null;render();};
+  const action=fn=>context.track(async e=>{try{await fn(e);}catch(err){alert(err.message);render();}});
+  root.onchange=action(async e=>{
+    const t=e.target;if(t.id==='simulated-salary')return;if(t.id==='budget-month'){changeMonth(t.value);return;}
+    if(pending||failed||state.closedAt)return;
+    const next=structuredClone(state);
+    if(t.matches('[data-percent]')){
+      if(!t.value||!t.validity.valid)throw Error('Percentual inválido.');
+      next.percents[Number(t.dataset.percent)]=Number(t.value);
+      if(!validPercents(next.percents))throw Error('Reduza outro pote antes de ultrapassar 100%.');
+    }else if(t.id==='carry')next.carryFromPrevious=t.checked;else return;
+    await persist(next);
+  });
+  root.oninput=e=>{if(e.target.id==='simulated-salary'){try{const d=distribute(toCents(e.target.value),state.percents);$('simulation-output').textContent=POTS.map((p,i)=>p.name+': '+money(d.amounts[i])).join(' · ');}catch{$('simulation-output').textContent='Informe um salário válido.';}}};
+  root.onsubmit=action(async e=>{
+    e.preventDefault();if(pending||failed)return;const f=e.target,d=Object.fromEntries(new FormData(f)),next=structuredClone(state);
+    if(f.id==='spend-form'){
+      if(!d.date.startsWith(month+'-'))throw Error('Escolha uma data do ciclo.');
+      const record={id:uid(),name:d.name.trim(),amount:toCents(d.amount),date:d.date,category:d.category,pot:d.pot,note:'',plannedItemId:d.item};
+      await put('expenses',record);expenses.push(record);render();return;
+    }
+    if(state.closedAt)return;
+    if(f.id==='transfer-form'){
+      const amount=toCents(d.amount),b=budgetSummary(planning,cycles,expenses,income,month,state),i=KEYS.indexOf(d.from);
+      if(d.from===d.to||amount<=0||amount>b.amounts[i]-b.byPot[i])throw Error('Selecione potes diferentes e um valor disponível.');
+      next.transfers.push({from:d.from,to:d.to,amount});
+    }else if(f.id==='salary-form'){next.salary=toCents(d.salary);if(!next.salary)throw Error('Informe um salário positivo.');}
+    else if(f.id==='checkin')next.checkin=d.checkin;
+    else if(f.matches('.budget-item-form')){
+      const list=next.items[f.dataset.pot]??=[],old=list.find(x=>x.id===d.id);
+      const item={...old,id:d.id||uid(),name:d.name.trim(),amount:toCents(d.amount),description:d.description};
+      if(!item.name)throw Error('Informe o nome do item.');
+      if(old)list[list.indexOf(old)]=item;else list.push(item);
+    }else return;
+    await persist(next);
+  });
+  root.onclick=action(async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.id==='cancel-spend'){$('spend-dialog').close();return;}
+    if(b.id==='retry-save'&&draft){await persist(draft);return;}
+    if(b.id==='discard-save'){if(confirm('Descartar alteração ainda não salva?')){draft=null;failed=false;saveMessage='Alteração descartada';render();}return;}
+    if(pending||failed)return;
+    if(b.dataset.month){changeMonth(b.dataset.month);return;}
+    const next=structuredClone(state),k=b.dataset.pot;
+    if(b.dataset.itemSpend){const item=state.items[k].find(x=>x.id===b.dataset.itemSpend),f=$('spend-form');f.elements.item.value=item.id;f.elements.pot.value=k;f.elements.name.value=item.name;f.elements.amount.value=item.amount/100;f.elements.date.value=month===current?today():month+'-01';$('spend-dialog').showModal();return;}
+    if(b.id==='close-cycle'){if(!confirm(state.closedAt?'Reabrir o planejamento?':'Encerrar o planejamento deste mês?'))return;next.closedAt=state.closedAt?null:new Date().toISOString();}
+    else if(state.closedAt)return;
+    else if(b.id==='copy-previous'){const old=cycles.find(c=>c.month===previousMonth(month));if(!old)return;next.percents=(old.percents||planning.percents).slice();}
+    else if(b.id==='reset-percent')next.percents=POTS.map(p=>p.percent);
+    else if(b.dataset.transferDelete!==undefined)next.transfers.splice(Number(b.dataset.transferDelete),1);
+    else if(b.dataset.itemDelete){if(!confirm('Excluir item planejado? Os gastos registrados serão preservados.'))return;next.items[k]=next.items[k].filter(x=>x.id!==b.dataset.itemDelete);}
+    else if(b.dataset.itemEdit){const item=state.items[k].find(x=>x.id===b.dataset.itemEdit),f=root.querySelector('.budget-item-form[data-pot="'+k+'"]');f.elements.id.value=item.id;f.elements.name.value=item.name;f.elements.amount.value=item.amount/100;f.elements.description.value=item.description||'';f.querySelector('button').textContent='Salvar item';f.elements.name.focus();return;}
+    else return;
+    await persist(next);
+  });
+  render();
+  if(state.salary>0&&!cycles.some(c=>c.month===month))await persist(state);
 }

@@ -107,7 +107,7 @@ app.put('/api/setup', logged, wrap(async(req,res)=>{
  if(!Number.isSafeInteger(salaryCents)||salaryCents<=0||salaryCents>999999999999||!Number.isInteger(day)||day<1||day>31)return res.status(400).json({error:'Informe salário e dia válidos.'});
  const client=await pool.connect();try{await client.query('BEGIN');
  await client.query('UPDATE usuarios SET pagamento_dia=$1 WHERE id=$2',[day,req.session.userId]);
- await client.query(`INSERT INTO dados_usuario(usuario_id,tipo,conteudo) VALUES($1,'planning',$2::jsonb) ON CONFLICT(usuario_id,tipo) DO UPDATE SET conteudo=jsonb_set(dados_usuario.conteudo,'{salaryCents}',to_jsonb($3::bigint)), atualizado_em=NOW()`,[req.session.userId,JSON.stringify({version:1,salaryCents,percents:[50,20,10,10,10],items:{}}),salaryCents]);
+ await client.query(`INSERT INTO dados_usuario(usuario_id,tipo,conteudo) VALUES($1,'planning',$2::jsonb) ON CONFLICT(usuario_id,tipo) DO UPDATE SET conteudo=jsonb_set(dados_usuario.conteudo,'{salaryCents}',to_jsonb($3::bigint)), atualizado_em=NOW()`,[req.session.userId,JSON.stringify({version:2,salaryCents,percents:[50,20,10,10,10],items:{}}),salaryCents]);
  await client.query('COMMIT');res.json({ok:true});}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }));
 app.get('/api/data/:type', logged, wrap(async (req, res) => {

@@ -3,8 +3,8 @@ import {fetchCurrentUser} from './auth.js';
 
 const routes = {
   inicio: {title:'Home', module:()=>import('../modules/inicio.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income']},
-  receitas: {title:'Receitas', module:()=>import('../modules/receitas.js'), keys:['/finance/income','/finance/expenses','/data/planning']},
-  planejamento: {title:'Planejamento', module:()=>import('../modules/planejamento.js'), keys:['/data/planning','/finance/expenses']},
+  receitas: {title:'Receitas', module:()=>import('../modules/receitas.js'), keys:['/finance/income','/finance/expenses','/data/planning','/finance/cycles']},
+  planejamento: {title:'Planejamento', module:()=>import('../modules/planejamento.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals','/finance/contributions']},
   despesas: {title:'Despesas', module:()=>import('../modules/despesas.js'), keys:['/finance/expenses','/finance/recurring']},
   metas: {title:'Metas & Conquistas', module:()=>import('../modules/goals/goals-page.js'), keys:['/data/goals','/finance/contributions','/finance/habits','/finance/awards']},
   perfil: {title:'Perfil', module:()=>import('../modules/profile.js'), keys:[]}
