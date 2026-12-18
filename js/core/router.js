@@ -2,7 +2,7 @@ import {cache, isSessionActive, endSession} from './api-cache.js';
 import {fetchCurrentUser} from './auth.js';
 
 const routes = {
-  inicio: {title:'Home', module:()=>import('../modules/inicio.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income']},
+  inicio: {title:'Início', module:()=>import('../modules/inicio.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals']},
   receitas: {title:'Receitas', module:()=>import('../modules/receitas.js'), keys:['/finance/income','/finance/expenses','/data/planning','/finance/cycles']},
   planejamento: {title:'Planejamento', module:()=>import('../modules/planejamento.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals','/finance/contributions']},
   despesas: {title:'Despesas', module:()=>import('../modules/despesas.js'), keys:['/finance/expenses','/finance/recurring']},
