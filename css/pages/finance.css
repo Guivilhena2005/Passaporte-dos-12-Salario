@@ -152,3 +152,6 @@ html[data-theme=dark] :is(.fin-pot-row,.expense-pot).pot-4{--pot:#ffa3ad}
 @media(max-width:1200px){.fin-pot-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}}
 @media(max-width:600px){.page-inicio .fin-dashboard-side{grid-template-columns:1fr}.fin-pot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-pot-grid .fin-pot-row{padding:12px 10px;gap:10px}.fin-pot-symbol{gap:6px;font-size:13px}.fin-pot-symbol .fin-pot-icon{width:34px;height:38px}.fin-pot-symbol .fin-pot-icon:before{width:23px;height:29px}}
 .expense-pot.pot-0{--pot:#3478d4}.expense-pot.pot-1{--pot:#d66a19}.expense-pot.pot-2{--pot:#8952cf}.expense-pot.pot-3{--pot:#41843e}.expense-pot.pot-4{--pot:#c93e4b}
+
+/* Privacy display only — values remain in the DOM for calculations and editing. */
+.hide-values :is(.page-receitas .finance-line>strong,.page-receitas .finance-line>b,.budget-pot-heading strong,.budget-notice .fin-money,.finance-actions .fin-money,#goal-target-total,#goal-saved-total,#allocation-preview,.page-planejamento .finance-line>span,.fin-form input[type=number],.finance-form input[type=number]){filter:blur(7px);user-select:none}

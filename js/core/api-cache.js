@@ -20,12 +20,12 @@ export const cache = createMemoryCache(async path => (await jsonRequest(path)).d
 export function startSession(user) { cache.clear(); activeUser = user; active = true; ending = false; }
 export function sessionUser() { return activeUser; }
 export function isSessionActive() { return active && !ending; }
-export function endSession(redirect = true) {
+export function endSession(redirect = true, destination='/pages/login.html') {
   ending = true; active = false; activeUser = null; cache.clear();
-  if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('passaporte12:activeUser');
+  try{if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('passaporte12:activeUser');}catch{}
   if (redirect) {
     document.documentElement.classList.remove('auth-ready');
-    location.replace('/pages/login.html');
+    location.replace(destination);
   }
 }
 export function readData(path) { return active ? cache.read(path) : jsonRequest(path).then(r => r.data); }

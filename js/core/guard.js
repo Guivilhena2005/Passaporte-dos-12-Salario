@@ -1,16 +1,15 @@
-import {startSession,cache} from './api-cache.js';
+import {startSession,cache,jsonRequest} from './api-cache.js';
 import {startRouter} from './router.js';
 import {currentUser,logout} from './auth.js';
 const loginUrl=new URL('../../pages/login.html',import.meta.url);
 try {
- const [user, setupResponse]=await Promise.all([currentUser(), fetch('/api/setup',{cache:'no-store'}).catch(()=>null)]);
+ const user=await currentUser();
  if(!user){window.location.replace(loginUrl.href)}
  else {
-   if(!setupResponse?.ok)throw Error('Não foi possível consultar a configuração inicial.');
-   const setup=(await setupResponse.json()).data;
-   if(!setup&&!location.pathname.endsWith('/boas-vindas.html')){location.replace('/pages/boas-vindas.html');}else{
-   sessionStorage.setItem('passaporte12:activeUser',user.id);
    startSession(user);
+   const setup=(await jsonRequest('/setup')).data;
+   if(!setup&&!location.pathname.endsWith('/boas-vindas.html')){location.replace('/pages/boas-vindas.html');}else{
+   try{sessionStorage.setItem('passaporte12:activeUser',user.id);}catch{}
    document.documentElement.classList.add('auth-ready');
    const name=document.getElementById('account-name');
    if(name) name.textContent=user.name;
@@ -29,4 +28,4 @@ try {
 
  }
  }
-} catch(e){document.documentElement.classList.add('auth-ready');document.body.innerHTML='<main style="max-width:600px;margin:15vh auto;padding:25px;font:16px system-ui"><h1>Configuração de autenticação necessária</h1><p id="auth-error"></p><a href="'+loginUrl.href+'">Ir para login</a></main>';document.getElementById('auth-error').textContent=e.message}
+} catch(e){document.documentElement.classList.add('auth-ready');document.body.innerHTML='<main style="max-width:600px;margin:15vh auto;padding:25px;font:16px system-ui"><h1>Não foi possível carregar sua conta</h1><p id="auth-error"></p><a href="'+loginUrl.href+'">Ir para login</a> · <a href="">Tentar novamente</a></main>';document.getElementById('auth-error').textContent=e.message}

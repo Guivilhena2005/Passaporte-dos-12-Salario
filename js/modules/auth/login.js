@@ -171,4 +171,4 @@ $('cancel-code').addEventListener('click',()=>{
   $('password').focus();
 });
 setMode(new URLSearchParams(location.search).get('mode')==='signup'?'signup':'login');
-currentUser().then(user=>{if(user)location.replace('/pages/inicio.html');});
+currentUser().then(user=>{if(user)location.replace('/pages/inicio.html');}).catch(()=>message('feedback','Servidor indisponível. Tente novamente em instantes.'));

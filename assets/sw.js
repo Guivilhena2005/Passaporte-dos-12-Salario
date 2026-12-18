@@ -1,4 +1,4 @@
-const CACHE = 'passaporte-static-network-v14-login-redesign';
+const CACHE = 'passaporte-static-network-v15-seguranca';
 const STATIC = /^\/(css|js|assets)\//;
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());

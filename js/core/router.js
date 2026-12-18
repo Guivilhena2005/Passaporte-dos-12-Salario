@@ -2,7 +2,7 @@ import {cache, isSessionActive, endSession} from './api-cache.js';
 import {fetchCurrentUser} from './auth.js';
 
 const routes = {
-  inicio: {title:'Início', module:()=>import('../modules/inicio.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals']},
+  inicio: {title:'Início', module:()=>import('../modules/inicio.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals','/finance/contributions']},
   receitas: {title:'Receitas', module:()=>import('../modules/receitas.js'), keys:['/finance/income','/finance/expenses','/data/planning','/finance/cycles']},
   planejamento: {title:'Planejamento', module:()=>import('../modules/planejamento.js'), keys:['/data/planning','/finance/expenses','/finance/cycles','/finance/income','/data/goals','/finance/contributions']},
   despesas: {title:'Despesas', module:()=>import('../modules/despesas.js'), keys:['/finance/expenses','/finance/recurring']},
@@ -35,7 +35,8 @@ async function template(name) {
   return (await downloads.get(name)).cloneNode(true);
 }
 const slowConnection = () => navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
-function scrollToHash(view,url) {
+function scrollToHash(view,url,context) {
+  context?.onHash?.(url);
   let id; try {id=decodeURIComponent(url.hash.slice(1));}catch{return;}
   if(!id)return;
   const target=view.querySelector('#'+CSS.escape(id));
@@ -85,7 +86,8 @@ export function startRouter(user) {
       context.busy++;
       try{return await fn(...args);}finally{context.busy--;}
     };
-    const state={name,url,controller,context,dirty:false,ready:false};current=state;
+    const state={name,url,controller,context,dirty:false,ready:false,needsRefresh:false};current=state;
+    context.markClean=()=>{state.dirty=false;};context.markDirty=()=>{state.dirty=true;};
     active(name);
     if(!background&&!initialView)window.scrollTo({top:0,behavior:'instant'});
     let view=initialView;
@@ -102,13 +104,14 @@ export function startRouter(user) {
       }
       view.setAttribute('aria-busy','true');
       state.view=view;
-      for(const event of ['input','change','click','submit'])view.addEventListener(event,()=>{state.dirty=true;},{capture:true,signal:controller.signal});
+      for(const event of ['input','change'])view.addEventListener(event,e=>{if(e.target.closest('form')&&!e.target.closest('#expense-filters'))state.dirty=true;},{capture:true,signal:controller.signal});
+      view.addEventListener('close',()=>{if(!view.querySelector('dialog[open]'))context.markClean();},{capture:true,signal:controller.signal});
       const mod=await routes[name].module();
       if(ticket!==serial||!isSessionActive())return;
       await mod.mount(view,context);
       if(ticket!==serial||!isSessionActive())return;
       state.ready=true;view.removeAttribute('aria-busy');
-      if(!background){scrollToHash(view,url);if(!initialView){const h=view.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}}
+      if(!background){scrollToHash(view,url,context);if(!initialView){const h=view.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}}
       if(!background)void refresh(state);
     } catch(error) {
       if(ticket!==serial||!isSessionActive())return;
@@ -126,13 +129,14 @@ export function startRouter(user) {
     finally{authRunning=false;}
   }
   async function refresh(state=current,force=false) {
-    if(!state?.ready||refreshRunning||cache.pending||state.context.busy||!isSessionActive())return;
+    if(!state?.ready||refreshRunning||cache.pending||state.context.busy||state.dirty||state.view?.querySelector('dialog[open]')||!isSessionActive())return;
     refreshRunning=true;
     try{
       const revision=cache.revision;
       const changed=await Promise.all(routes[state.name].keys.map(key=>cache.refresh(key,{force})));
       // Never replace a form the user has touched or a view that was left.
-      if(revision===cache.revision&&changed.some(Boolean)&&current===state&&!state.dirty&&!cache.pending&&!state.context.busy&&state.context.canLeave()&&isSessionActive())
+      if(revision===cache.revision&&changed.some(Boolean))state.needsRefresh=true;
+      if(revision===cache.revision&&state.needsRefresh&&current===state&&!state.dirty&&!state.view?.querySelector('dialog[open]')&&!cache.pending&&!state.context.busy&&state.context.canLeave()&&isSessionActive())
         await show(state.url,{background:true});
     }catch{}finally{refreshRunning=false;}
   }
@@ -153,9 +157,9 @@ export function startRouter(user) {
     if(!name){if(a.origin===location.origin&&!canLeave())event.preventDefault();return;}
     event.preventDefault();document.activeElement?.blur();
     if(!canLeave())return;
-    if(url.href===location.href){if(current?.view)scrollToHash(current.view,url);return;}
+    if(url.href===location.href){if(current?.view)scrollToHash(current.view,url,current.context);return;}
     history.pushState({passIndex:++historyIndex},'',url);
-    if(current?.name===name&&current.ready){current.url=url;current.context.url=url;scrollToHash(current.view,url);return;}
+    if(current?.name===name&&current.ready){current.url=url;current.context.url=url;scrollToHash(current.view,url,current.context);return;}
     void show(url);void verify();
   });
   window.addEventListener('popstate',()=>{
@@ -168,7 +172,7 @@ export function startRouter(user) {
       return;
     }
     historyIndex=Number.isInteger(index)?index:historyIndex;
-    if(current?.name===routeFor(url)&&current.ready){current.url=url;current.context.url=url;scrollToHash(current.view,url);return;}
+    if(current?.name===routeFor(url)&&current.ready){current.url=url;current.context.url=url;scrollToHash(current.view,url,current.context);return;}
     void show(url);void verify();
   });
   for(const event of ['pointerover','focusin','touchstart'])document.addEventListener(event,e=>{
@@ -185,10 +189,6 @@ export function startRouter(user) {
     const idle=window.requestIdleCallback||((fn)=>setTimeout(fn,150));
     idle(async()=>{
       for(const name of Object.keys(routes))if(name!==firstName)preload(name);
-      for(const key of [...new Set(Object.values(routes).flatMap(r=>r.keys))]){
-        if(!isSessionActive()||cache.pending)break;
-        try{await cache.read(key);}catch{}
-      }
     });
   });
 }

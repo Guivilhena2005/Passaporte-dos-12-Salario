@@ -129,3 +129,17 @@ Os documentos acadêmicos e técnicos devem ficar em `docs/`, em formato Markdow
 ## Status
 
 **Etapa atual:** organização da arquitetura, documentação e preparação para a implementação do MVP. A existência de telas no Figma não significa que suas funcionalidades já estejam implementadas.
+
+## Implementação atual (PostgreSQL e SPA)
+
+O código atual possui backend Express, autenticação por sessão, confirmação de
+e-mail, PostgreSQL e SPA em JavaScript puro. A documentação inicial acima
+continua como registro do planejamento original e não descreve todas as
+decisões posteriores.
+
+- Configure `.env` a partir de `.env.example`, **sem** publicar credenciais.
+- Execute `npm ci`, `npm run migrate` e `npm run dev`.
+- Testes: `npm test`. Os testes de integração usam PostgreSQL embarcado e não
+  precisam de credenciais reais.
+- Consulte [Segurança e atualização](docs/SEGURANCA-E-ATUALIZACAO.md) para
+  migração, publicação, rotação de credenciais, testes manuais e limitações.

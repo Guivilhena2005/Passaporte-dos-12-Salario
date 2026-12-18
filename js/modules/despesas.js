@@ -83,13 +83,15 @@ export async function mount(view,context){
   $('expense').onsubmit=context.track(async e=>{e.preventDefault();await action(async()=>{
     const d=Object.fromEntries(new FormData(e.target)),old=expenses.find(x=>x.id===d.id);
     const r={...d,id:d.id||uid(),name:d.name.trim(),amount:toCents(d.amount),...(old?.plannedItemId&&old.pot===d.pot&&old.date.slice(0,7)===d.date.slice(0,7)?{plannedItemId:old.plannedItemId}:{})};
+    if(old?.recurringId){r.recurringId=old.recurringId;r.competence=old.competence;}
+    if(old?.id.startsWith('rec-')&&old.date.slice(0,7)!==r.date.slice(0,7))throw Error('O pagamento recorrente deve permanecer no mês original.');
     const error=expenseValidationError(r);if(error)throw Error(error);
     if(!confirm(reflectionQuestions.join('\n')+'\n\nContinuar com o registro?'))return;
-    await put('expenses',r);upsert(expenses,r);$('expense-dialog').close();resetExpense();$('filter-month').value=r.date.slice(0,7);applyFilters();notify('Despesa salva.');
+    await put('expenses',r,old||null);upsert(expenses,r);context.markClean?.();$('expense-dialog').close();resetExpense();$('filter-month').value=r.date.slice(0,7);applyFilters();notify('Despesa salva.');
   },'expense-feedback');});
   $('recurring').onsubmit=context.track(async e=>{e.preventDefault();await action(async()=>{
     const d=Object.fromEntries(new FormData(e.target)),old=recurring.find(r=>r.id===d.id),r={...d,id:d.id||uid(),name:d.name.trim(),amount:toCents(d.amount),day:Number(d.day),status:old?.status||'active'};
-    await put('recurring',r);upsert(recurring,r);$('recurring-dialog').close();resetRecurring();draw();notify('Conta recorrente salva.');
+    await put('recurring',r,old||null);upsert(recurring,r);context.markClean?.();$('recurring-dialog').close();resetRecurring();draw();notify('Conta recorrente salva.');
   },'recurring-feedback');});
   intro.querySelector('#new-expense').onclick=newExpense;
   root.onclick=context.track(async e=>{
@@ -104,13 +106,14 @@ export async function mount(view,context){
     if(d.edit){resetExpense();const x=expenses.find(r=>r.id===d.edit);if(!x)return;setForm($('expense'),x,['id','name','amount','date','category','pot','note']);$('expense-heading').textContent='Editar despesa';$('expense').querySelector('[type=submit]').textContent='Salvar alteração';openEditor('expense-dialog');return;}
     if(d.recEdit){resetRecurring();const x=recurring.find(r=>r.id===d.recEdit);if(!x)return;setForm($('recurring'),x,['id','name','amount','start','day','category','pot']);$('recurring-heading').textContent='Editar conta recorrente';openEditor('recurring-dialog');return;}
     await action(async()=>{
-      if(d.delete){if(!confirm('Excluir despesa?'))return;await remove('expenses',d.delete);drop(expenses,d.delete);if($('expense').elements.namedItem('id').value===d.delete)resetExpense();}
-      else if(d.recDelete){if(!confirm('Excluir a recorrência? Os pagamentos anteriores serão mantidos.'))return;await remove('recurring',d.recDelete);drop(recurring,d.recDelete);if($('recurring').elements.namedItem('id').value===d.recDelete)resetRecurring();}
-      else if(d.recStatus||d.recClose){const x=recurring.find(r=>r.id===(d.recStatus||d.recClose));if(!x)return;if(d.recClose&&!confirm('Encerrar esta recorrência?'))return;const r={...x,status:d.recClose?'closed':x.status==='active'?'paused':'active'};await put('recurring',r);upsert(recurring,r);}
-      else if(d.pay){const x=recurring.find(r=>r.id===d.pay);if(!x||!eligible(x)||paid(x))return;const r={id:recurringId(x),name:x.name,amount:x.amount,date:today(),category:x.category,pot:x.pot||'',note:'Pagamento recorrente'};await put('expenses',r);upsert(expenses,r);}
+      if(d.delete){if(!confirm('Excluir despesa?'))return;await remove('expenses',d.delete,expenses.find(x=>x.id===d.delete));drop(expenses,d.delete);if($('expense').elements.namedItem('id').value===d.delete)resetExpense();}
+      else if(d.recDelete){if(!confirm('Excluir a recorrência? Os pagamentos anteriores serão mantidos.'))return;await remove('recurring',d.recDelete,recurring.find(x=>x.id===d.recDelete));drop(recurring,d.recDelete);if($('recurring').elements.namedItem('id').value===d.recDelete)resetRecurring();}
+      else if(d.recStatus||d.recClose){const x=recurring.find(r=>r.id===(d.recStatus||d.recClose));if(!x)return;if(d.recClose&&!confirm('Encerrar esta recorrência?'))return;const r={...x,status:d.recClose?'closed':x.status==='active'?'paused':'active'};await put('recurring',r,x);upsert(recurring,r);}
+      else if(d.pay){const x=recurring.find(r=>r.id===d.pay);if(!x||!eligible(x)||paid(x))return;const r={id:recurringId(x),name:x.name,amount:x.amount,date:today(),category:x.category,pot:x.pot||'',note:'Pagamento recorrente',recurringId:x.id,competence:current};await put('expenses',r);upsert(expenses,r);}
       else return;draw();
     });
   });
   draw();
-  if(context.url?.hash==='#expense'){newExpense();view.dispatchEvent(new Event('change',{bubbles:true}));}
+  context.onHash=url=>{if(url.hash==='#expense'&&!$('expense-dialog').open)newExpense();};
+  if(context.url?.hash==='#expense')context.onHash(context.url);
 }

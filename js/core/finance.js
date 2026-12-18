@@ -1,12 +1,13 @@
-import {readData,writeData} from './api-cache.js';
+import {readData,writeData,cache} from './api-cache.js';
 export async function api(type,id,method='GET',body){
   const key='/finance/'+type, path=key+(id?'/'+encodeURIComponent(id):'');
   if(method==='GET')return readData(path);
   return (await writeData(path,key,{method,body:body?JSON.stringify(body):undefined})).data;
 }
-export const put=(t,r)=>api(t,r.id,'PUT',r);
-export const remove=(t,id)=>api(t,id,'DELETE');
-export const today=()=>new Date().toLocaleDateString('sv-SE');
+export const put=(t,r,expected=null)=>api(t,r.id,'PUT',{record:r,expected});
+export async function contribute(r){try{return await put('contributions',r);}finally{cache.invalidate('/data/goals');}}
+export const remove=(t,id,expected)=>api(t,id,'DELETE',{expected});
+export const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 export const uid=()=>crypto.randomUUID();
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=id=>document.getElementById(id);

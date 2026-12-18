@@ -6,8 +6,8 @@ import {monthLabel,dateLabel,potLabel,monthRecords,categoryTotals,recentTransact
 
 export async function mount(view,context){
   const root=view.querySelector('#finance-root');
-  const [user,planning,expenses,cycles,income,goalsData]=await Promise.all([
-    currentUser(),loadData('planning'),api('expenses'),api('cycles'),api('income'),loadData('goals')]);
+  const [user,planning,expenses,cycles,income,goalsData,contributions]=await Promise.all([
+    currentUser(),loadData('planning'),api('expenses'),api('cycles'),api('income'),loadData('goals'),api('contributions')]);
   if(context.signal.aborted)return;
   const goals=goalsData||[],day=today(),month=day.slice(0,7),summary=budgetSummary(planning,cycles,expenses,income,month);
   const categories=categoryTotals(monthRecords(expenses,month)),recent=recentTransactions(income,expenses,month);
@@ -15,19 +15,19 @@ export async function mount(view,context){
   const cycleCount=Math.min(12,new Set(cycles.map(c=>c.month)).size);
   const intro=view.querySelector('.intro');intro.innerHTML='<div><p class="fin-kicker">'+esc(monthLabel(month))+'</p><h1>Olá, '+esc((user?.name||'').trim().split(/\s+/)[0]||'bem-vindo')+'!</h1><p>Acompanhe seu dinheiro e sua evolução neste mês.</p></div><div class="fin-actions"><a class="btn outline" href="despesas.html#expense">− Registrar despesa</a><a class="btn primary" href="receitas.html#income-form">+ Registrar receita</a></div>';
   intro.classList.add('fin-page-head');
-  const cash=summary.cashBalance;
+  const cash=summary.cashBalance, reserved=monthRecords(contributions,month).reduce((a,c)=>a+c.amount,0);
   const cashIn=summary.received+summary.carry;
   const flowMax=Math.max(cashIn,summary.actual,1);
   root.innerHTML=`
     <div class="fin-dashboard-top">
-      <section class="fin-balance"><div class="fin-balance-label">Saldo em caixa <span class="fin-dark-chip">Neste mês</span></div><strong class="fin-money">${money(cash)}</strong><p>Receitas recebidas menos despesas${summary.carry?' · inclui saldo anterior':''}</p><div class="fin-balance-parts"><div><small>Entradas recebidas</small><b class="fin-money">+ ${money(summary.received)}</b></div><div><small>Saídas registradas</small><b class="fin-money">− ${money(summary.actual)}</b></div></div><a href="receitas.html" class="fin-light-link">Ver movimentações <span aria-hidden="true">→</span></a></section>
+      <section class="fin-balance"><div class="fin-balance-label">Saldo em caixa <span class="fin-dark-chip">Neste mês</span></div><strong class="fin-money">${money(cash)}</strong><p>Receitas recebidas menos despesas${summary.carry?' · inclui saldo anterior':''}</p><div class="fin-balance-parts"><div><small>Entradas recebidas</small><b class="fin-money">+ ${money(summary.received)}</b></div><div><small>Saídas registradas</small><b class="fin-money">− ${money(summary.actual)}</b></div></div><div class="fin-balance-parts"><div><small>Aportes em metas no mês</small><b class="fin-money">${money(reserved)}</b></div><div><small>Caixa após aportes</small><b class="fin-money">${money(cash-reserved)}</b></div></div><a href="receitas.html" class="fin-light-link">Ver movimentações <span aria-hidden="true">→</span></a></section>
       <section class="fin-panel fin-overview"><div class="fin-section-head"><h2>Orçamento do mês</h2><a href="planejamento.html">Ajustar</a></div><div class="fin-overview-total"><small>Orçamento previsto</small><strong class="fin-money">${money(summary.budget)}</strong></div><div class="fin-meter"><span style="width:${percent(summary.actual,summary.budget)}%" class="${summary.actual>summary.budget?'fin-fill-danger':''}"></span></div><div class="fin-labels"><span>${percent(summary.actual,summary.budget)}% realizado</span><span class="fin-money">${money(summary.actual)} gastos</span></div><div class="fin-detail-row"><span>Restante do orçamento</span><b class="fin-money ${summary.remaining<0?'fin-negative':'fin-positive'}">${money(summary.remaining)}</b></div><div class="fin-detail-row"><span>Sem distribuição</span><b class="fin-money">${money(summary.unallocated)}</b></div></section>
     </div>
     <div class="fin-dashboard-middle">
       <section class="fin-panel fin-pots"><div class="fin-section-head"><div><h2>Meus cinco potes</h2><p>Planejado e realizado por categoria.</p></div><a href="planejamento.html">Ver planejamento <span aria-hidden="true">→</span></a></div>
       <div class="fin-pot-grid">${POTS.map((p,i)=>{const used=summary.byPot[i],limit=summary.amounts[i],rest=limit-used;return `<a class="fin-pot-row pot-${i}" href="planejamento.html#${p.key}"><span class="fin-pot-symbol"><span class="fin-pot-icon" aria-hidden="true"></span><b>${p.name}</b></span><div class="fin-pot-main"><div class="fin-pot-title"><span>Realizado</span><b class="fin-money">${money(used)}</b></div><div class="fin-meter"><span style="width:${percent(used,limit)}%" class="${rest<0?'fin-fill-danger':''}"></span></div></div><div class="fin-pot-rest"><b class="fin-money ${rest<0?'fin-negative':''}">${money(rest)}</b><small>${rest<0?'Excedente':'Disponível'}</small><span class="fin-pot-budget">Planejado: <span class="fin-money">${money(limit)}</span></span></div></a>`;}).join('')}
       </div>
-      ${summary.unassigned?'<p class="fin-note">Sem pote: '+money(summary.unassigned)+' em despesas.</p>':''}</section>
+      ${summary.unassigned?'<p class="fin-note">Sem pote: <span class="fin-money">'+money(summary.unassigned)+'</span> em despesas.</p>':''}</section>
       <div class="fin-dashboard-side"><section class="fin-panel"><div class="fin-section-head"><h2>Entradas e saídas</h2></div><div class="fin-flow"><div><span>Entradas${summary.carry?' + saldo anterior':''}</span><b class="fin-money">${money(cashIn)}</b><div class="fin-meter"><span class="fin-fill-green" style="width:${percent(cashIn,flowMax)}%"></span></div></div><div><span>Saídas</span><b class="fin-money">${money(summary.actual)}</b><div class="fin-meter"><span class="fin-fill-danger" style="width:${percent(summary.actual,flowMax)}%"></span></div></div></div></section>
       <section class="fin-panel" id="journey"><div class="fin-section-head"><h2>Jornada dos 12 salários</h2><b>${cycleCount}/12</b></div><div class="fin-journey">${Array.from({length:12},(_,i)=>`<span class="${i<cycleCount?'is-done':''}" aria-label="Ciclo ${i+1}${i<cycleCount?', registrado':''}">${i+1}</span>`).join('')}</div><p class="fin-note">${cycleCount} de 12 ciclos registrados.</p></section></div>
     </div>

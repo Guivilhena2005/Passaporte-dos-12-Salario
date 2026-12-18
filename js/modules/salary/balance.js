@@ -1,4 +1,5 @@
 export function toCents(value) {
+  if(value===null||value===undefined||typeof value==='string'&&!value.trim())throw Error('Informe um valor.');
   const n = Number(value);
   const cents = Math.round((n + Number.EPSILON) * 100);
   if (!Number.isFinite(n) || n < 0 || !Number.isSafeInteger(cents) || cents > 999999999999) throw new RangeError('Valor inválido');

@@ -23,8 +23,8 @@ export async function mount(view,context){
       <form id="income-form" class="finance-form"><label>Tipo<select name="kind"><option value="extra">Receita extra</option><option value="salary">Salário</option></select></label><label>Descrição<input name="name" maxlength="150" required></label><label>Valor (R$)<input name="amount" type="number" min=".01" max="9999999999.99" step=".01" required></label><label>Data<input name="date" type="date" required value="${month===current?today():month+'-01'}"></label>
       <fieldset id="distribution-fields" class="budget-distribution"><legend>Destino da receita extra</legend><label><input type="radio" name="distribution" value="auto" checked> Distribuir conforme percentuais</label><label><input type="radio" name="distribution" value="pot"> Direcionar para um pote</label><label><input type="radio" name="distribution" value="manual"> Distribuir manualmente</label><label><input type="radio" name="distribution" value="none"> Manter sem distribuição</label><label id="specific-pot" hidden>Pote<select name="pot">${POTS.map(p=>'<option value="'+p.key+'">'+p.name+'</option>').join('')}</select></label><div id="manual-values" class="budget-manual" hidden>${POTS.map((p,i)=>'<label>'+p.name+' (R$)<input name="alloc'+i+'" type="number" min="0" step=".01" value="0"></label>').join('')}</div><p id="allocation-preview" role="status"></p></fieldset>
       <button class="btn primary" id="income-submit">Registrar receita</button><button type="button" class="btn outline" id="cancel-edit" hidden>Cancelar edição</button></form></section>
-      <section class="section"><h2>Receitas registradas</h2>${rows.map(r=>`<div class="finance-line"><span><b>${esc(r.name)}</b><br><small>${esc(r.date)} · ${kindLabel(r)} ${distributionLabel(r)?' · '+distributionLabel(r):''}</small></span><strong>${money(r.amount)}</strong><div class="finance-actions"><button class="btn outline" data-edit="${esc(r.id)}">Editar</button><button class="btn outline" data-delete="${esc(r.id)}">Excluir</button></div></div>`).join('')||'<p>Nenhuma receita registrada neste mês.</p>'}</section>
-      <section class="section"><h2>Saídas do mês</h2>${expenses.filter(x=>x.date.startsWith(month+'-')).map(x=>'<div class="finance-line"><span>'+esc(x.name)+'</span><b>'+money(x.amount)+'</b></div>').join('')||'<p>Nenhuma despesa registrada.</p>'}<a href="despesas.html">Gerenciar despesas</a></section>`;
+      <section class="section"><h2>Receitas registradas</h2>${rows.map(r=>`<div class="finance-line"><span><b>${esc(r.name)}</b><br><small>${esc(r.date)} · ${kindLabel(r)} ${distributionLabel(r)?' · '+distributionLabel(r):''}</small></span><strong class="fin-money">${money(r.amount)}</strong><div class="finance-actions"><button class="btn outline" data-edit="${esc(r.id)}">Editar</button><button class="btn outline" data-delete="${esc(r.id)}">Excluir</button></div></div>`).join('')||'<p>Nenhuma receita registrada neste mês.</p>'}</section>
+      <section class="section"><h2>Saídas do mês</h2>${expenses.filter(x=>x.date.startsWith(month+'-')).map(x=>'<div class="finance-line"><span>'+esc(x.name)+'</span><b class="fin-money">'+money(x.amount)+'</b></div>').join('')||'<p>Nenhuma despesa registrada.</p>'}<a href="despesas.html">Gerenciar despesas</a></section>`;
     preview();
   }
   function preview(){
@@ -35,12 +35,13 @@ export async function mount(view,context){
     $('allocation-preview').textContent=mode==='manual'?'Distribuído: '+money(Math.round(distributed*100))+' · Restante: '+money(Math.round((amount-distributed)*100)):mode==='none'?'O valor ficará disponível para distribuição futura.':mode==='auto'?'O valor acompanha os percentuais do ciclo.':'Todo o valor será destinado ao pote escolhido.';
   }
   function edit(r){
+    context.markDirty?.();
     const f=$('income-form');editing=r.id;f.elements.name.value=r.name;f.elements.amount.value=r.amount/100;f.elements.date.value=r.date;f.elements.kind.value=r.kind||'extra';
     f.elements.distribution.value=r.distribution||'auto';POTS.forEach((p,i)=>f.elements['alloc'+i].value=(r.allocations?.[i]||0)/100);
     $('income-heading').textContent=r.kind?'Editar receita':'Classificar receita antiga';$('income-submit').textContent='Salvar alterações';$('cancel-edit').hidden=false;preview();f.scrollIntoView({block:'center',behavior:'smooth'});
   }
   root.oninput=e=>{if(e.target.closest('#income-form'))preview();};
-  root.onchange=e=>{if(e.target.id==='income-month'){month=e.target.value||current;editing=null;render();}else if(e.target.closest('#income-form'))preview();};
+  root.onchange=e=>{if(e.target.id==='income-month'){month=e.target.value||current;editing=null;context.markClean?.();render();}else if(e.target.closest('#income-form'))preview();};
   const action=fn=>context.track(async e=>{try{await fn(e);}catch(err){alert(err.message);}});
   let busy=false;
   root.onsubmit=action(async e=>{
@@ -55,17 +56,17 @@ export async function mount(view,context){
     }
     if(!a||!r.name||!validIncomeAllocation(r))throw Error('Confira valores e distribuição: não ultrapasse a receita.');
     busy=true;$('income-submit').disabled=true;
-    try{await put('income',r);const i=income.findIndex(x=>x.id===r.id);if(i<0)income.push(r);else income[i]=r;month=r.date.slice(0,7);editing=null;render();}
+    try{await put('income',r,income.find(x=>x.id===r.id)||null);const i=income.findIndex(x=>x.id===r.id);if(i<0)income.push(r);else income[i]=r;month=r.date.slice(0,7);editing=null;context.markClean?.();render();}
     finally{busy=false;const button=$('income-submit');if(button)button.disabled=false;}
   });
   root.onclick=action(async e=>{
     const b=e.target.closest('button');if(!b||busy)return;
     if(b.id==='confirm-salary'){
-      const f=$('income-form');editing=null;f.reset();f.elements.kind.value='salary';f.elements.name.value='Salário';f.elements.amount.value=monthPlan(planning,cycles,month).salary/100;preview();f.scrollIntoView({behavior:'smooth',block:'center'});
-    }else if(b.id==='cancel-edit'){editing=null;render();}
+      const f=$('income-form');editing=null;f.reset();context.markDirty?.();f.elements.kind.value='salary';f.elements.name.value='Salário';f.elements.amount.value=monthPlan(planning,cycles,month).salary/100;preview();f.scrollIntoView({behavior:'smooth',block:'center'});
+    }else if(b.id==='cancel-edit'){editing=null;context.markClean?.();render();}
     else if(b.dataset.edit)edit(income.find(x=>x.id===b.dataset.edit));
     else if(b.dataset.delete&&confirm('Excluir receita? O orçamento será recalculado.')){
-      busy=true;try{await remove('income',b.dataset.delete);income.splice(income.findIndex(x=>x.id===b.dataset.delete),1);editing=null;render();}finally{busy=false;}
+      busy=true;try{await remove('income',b.dataset.delete,income.find(x=>x.id===b.dataset.delete));income.splice(income.findIndex(x=>x.id===b.dataset.delete),1);editing=null;render();}finally{busy=false;}
     }
   });
   render();

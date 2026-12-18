@@ -19,11 +19,13 @@ export async function mount(view,context){
   function storeCycle(value){const i=cycles.findIndex(c=>c.month===value.month);if(i<0)cycles.push(value);else cycles[i]=value;}
   async function persist(next){
     if(pending)return;
+    const oldCycle=cycles.find(c=>c.month===next.month);
+    if(oldCycle&&cycleValidationError(oldCycle)&&Object.keys(oldCycle).some(k=>!['id','month','salary','closedAt','checkin'].includes(k)))throw Error('O ciclo possui dados antigos inconsistentes. Exporte seus dados no Perfil antes de solicitar reparo. Os registros foram preservados.');
     const error=cycleValidationError(next);if(error)throw Error(error);
     draft=structuredClone(next);pending=true;failed=false;saveMessage='Salvando no banco…';render();
     try{
-      await put('cycles',draft);storeCycle(draft);state=structuredClone(draft);draft=null;saveMessage='Salvo no banco de dados.';status(saveMessage);
-    }catch(e){failed=true;saveMessage='Não foi possível salvar. '+e.message;status(saveMessage,true);}
+      await put('cycles',draft,cycles.find(c=>c.month===draft.month)||null);storeCycle(draft);state=structuredClone(draft);draft=null;context.markClean?.();saveMessage='Salvo no banco de dados.';status(saveMessage);
+    }catch(e){failed=true;saveMessage='Não foi possível salvar. '+e.message+(e.status===409?' Descarte o rascunho e recarregue a página para obter a versão atual.':'');status(saveMessage,true);}
     finally{pending=false;render();}
   }
   context.canLeave=()=>!pending&&!failed&&!expenseSaving;
@@ -32,15 +34,16 @@ export async function mount(view,context){
     const open=[...root.querySelectorAll('details[open]')].map(x=>x.id);
     const s=draft||state,b=budgetSummary(planning,cycles,expenses,income,month,s),locked=pending||failed||!!s.closedAt;
     const disabled=locked?'disabled':'', goalMap=Object.fromEntries((goals||[]).map(g=>[g.id,g]));
+    const totalReserved=contributions.filter(c=>c.date.startsWith(month+'-')).reduce((a,c)=>a+c.amount,0);
     const reserved=KEYS.map(k=>contributions.filter(c=>c.date.startsWith(month+'-')&&goalPot(goalMap[c.goalId],today())===k).reduce((a,c)=>a+c.amount,0));
     const old=cycles.find(c=>c.month===previousMonth(month));
     const monthOptions=[...new Set([current,month,...cycles.map(c=>c.month),...income.map(r=>r.date.slice(0,7)),...expenses.map(r=>r.date.slice(0,7))])].sort().reverse();
     root.innerHTML=`
       <div class="budget-toolbar"><label>Mês do planejamento <input id="budget-month" type="month" value="${month}" max="${current}" ${pending||failed?'disabled':''}></label><span class="budget-save" id="save-status" role="status">${esc(s.closedAt&&!pending&&!failed?'Ciclo encerrado':saveMessage)}</span><button id="retry-save" class="btn outline" ${failed?'':'hidden'}>Tentar novamente</button><button id="discard-save" class="btn outline" ${failed?'':'hidden'}>Descartar alteração</button></div>
-      <section class="budget-hero"><div><p>Orçamento previsto · ${esc(monthLabel(month))}</p><strong>${money(b.budget)}</strong><p>Salário base ${money(s.salary)} · Receitas extras ${money(b.extraTotal)}${b.carry?' · Saldo anterior '+money(b.carry):''}</p></div><div class="budget-hero-side"><span>Recebido de fato <b>${money(b.received)}</b></span><span>Saldo em caixa <b>${money(b.cashBalance)}</b></span></div></section>
+      <section class="budget-hero"><div><p>Orçamento previsto · ${esc(monthLabel(month))}</p><strong>${money(b.budget)}</strong><p>Salário base ${money(s.salary)} · Receitas extras ${money(b.extraTotal)}${b.carry?' · Saldo anterior '+money(b.carry):''}</p></div><div class="budget-hero-side"><span>Recebido de fato <b>${money(b.received)}</b></span><span>Saldo em caixa <b>${money(b.cashBalance)}</b></span><span>Reservado em metas no mês <b class="fin-money">${money(totalReserved)}</b></span><span>Caixa após aportes do mês <b class="fin-money">${money(b.cashBalance-totalReserved)}</b></span></div></section>
       <section class="budget-metrics"><article><small>Distribuído</small><strong>${money(b.allocated)}</strong></article><article><small>Sem distribuição</small><strong>${money(b.unallocated)}</strong></article><article><small>Realizado</small><strong>${money(b.actual)}</strong></article><article><small>Orçamento restante</small><strong class="${b.remaining<0?'budget-over':''}">${money(b.remaining)}</strong></article></section>
-      ${b.unclassified?'<p class="budget-notice">Existem '+money(b.unclassified)+' em receitas antigas sem classificação. Edite-as em <a href="receitas.html">Receitas</a> para indicar salário ou renda extra.</p>':''}
-      ${b.unassigned?'<p class="budget-notice">'+money(b.unassigned)+' em despesas sem pote. Classifique-as em <a href="despesas.html">Despesas</a>.</p>':''}
+      ${b.unclassified?'<p class="budget-notice">Existem <span class="fin-money">'+money(b.unclassified)+'</span> em receitas antigas sem classificação. Edite-as em <a href="receitas.html">Receitas</a> para indicar salário ou renda extra.</p>':''}
+      ${b.unassigned?'<p class="budget-notice"><span class="fin-money">'+money(b.unassigned)+'</span> em despesas sem pote. Classifique-as em <a href="despesas.html">Despesas</a>.</p>':''}
       <section class="section budget-edit"><div class="budget-section-head"><div><h2>Distribuição do orçamento</h2><p>Ajuste os percentuais sem ultrapassar 100%.</p></div><button id="reset-percent" class="btn outline" ${disabled}>Restaurar sugestão</button></div>
       <div class="budget-percent-head"><span>Percentuais distribuídos</span><strong id="percent-total">${s.percents.reduce((a,b)=>a+b,0).toFixed(2)}%</strong></div>
       <div class="budget-stack">${POTS.map((p,i)=>'<span class="pot-'+i+'" style="width:'+s.percents[i]+'%"></span>').join('')}</div>
@@ -61,14 +64,14 @@ export async function mount(view,context){
       <label class="switch-row"><input id="carry" type="checkbox" ${s.carryFromPrevious?'checked':''} ${!old?.closedAt||locked?'disabled':''}> Aproveitar saldo positivo do ciclo anterior encerrado</label>
       <p class="finance-note">O saldo anterior é distribuído conforme os percentuais atuais. O salário base dos próximos ciclos pode ser alterado no Perfil.</p>
       <form id="checkin" class="finance-form"><label>Reflexão do mês<textarea name="checkin" maxlength="1000" ${disabled}>${esc(s.checkin)}</textarea></label><button class="btn outline" ${disabled}>Salvar reflexão</button></form>
-      <button id="close-cycle" class="btn ${s.closedAt?'outline':'primary'}" ${pending||failed?'disabled':''}>${s.closedAt?'Reabrir ciclo':'Encerrar ciclo'}</button><p class="finance-note">O encerramento preserva o planejamento; receitas e despesas continuam refletindo os registros reais.</p></section>
-      <section class="section"><h2>Histórico de ciclos</h2><div class="budget-history">${monthOptions.filter(m=>m<=current).map(m=>{const c=monthPlan(planning,cycles,m),x=budgetSummary(planning,cycles,expenses,income,m);return '<button class="budget-history-row" data-month="'+m+'" '+(pending||failed?'disabled':'')+'><span>'+esc(monthLabel(m))+'</span><small>'+(c.closedAt?'Encerrado':cycles.some(z=>z.month===m)?'Em andamento':'Sem planejamento salvo')+'</small><b>'+money(x.budget)+' · saldo '+money(x.cashBalance)+'</b></button>'}).join('')}</div></section>
+      <button id="close-cycle" class="btn ${s.closedAt?'outline':'primary'}" ${pending||failed?'disabled':''}>${s.closedAt?'Reabrir ciclo':'Encerrar ciclo'}</button><p class="finance-note">O encerramento preserva o planejamento; receitas, despesas e saldos transportados podem ser recalculados quando registros reais forem alterados. Meses sem ciclo salvo usam uma estimativa do salário base.</p></section>
+      <section class="section"><h2>Histórico de ciclos</h2><div class="budget-history">${monthOptions.filter(m=>m<=current).map(m=>{const c=monthPlan(planning,cycles,m),x=budgetSummary(planning,cycles,expenses,income,m);return '<button class="budget-history-row" data-month="'+m+'" '+(pending||failed?'disabled':'')+'><span>'+esc(monthLabel(m))+'</span><small>'+(c.closedAt?'Encerrado':cycles.some(z=>z.month===m)?'Em andamento':'Sem planejamento salvo · estimativa')+'</small><b>'+money(x.budget)+' · saldo '+money(x.cashBalance)+'</b></button>'}).join('')}</div></section>
       <dialog id="spend-dialog"><form id="spend-form" class="finance-form"><h2>Registrar gasto do item</h2><input type="hidden" name="plannedItemId"><input type="hidden" name="pot"><label>Descrição<input name="name" required maxlength="150"></label><label>Valor realizado (R$)<input name="amount" required type="number" step=".01" min=".01"></label><label>Data<input name="date" required type="date" min="${month}-01" max="${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}"></label><label>Categoria<select name="category">${options(categories)}</select></label><p id="spend-status" role="status"></p><button class="btn primary" type="submit">Registrar despesa</button><button id="cancel-spend" type="button" class="btn outline">Cancelar</button></form></dialog>`;
     $('spend-dialog').addEventListener('cancel',e=>{if(expenseSaving)e.preventDefault();});
     open.forEach(id=>$(id)?.setAttribute('open',''));
     if(context.url.hash)try{$(decodeURIComponent(context.url.hash.slice(1)))?.setAttribute('open','');}catch{}
   }
-  const changeMonth=m=>{if(pending||failed||!/^\d{4}-\d{2}$/.test(m)||m>current)return;month=m;state=monthPlan(planning,cycles,month);draft=null;render();};
+  const changeMonth=m=>{if(pending||failed||!/^\d{4}-\d{2}$/.test(m)||m>current)return;month=m;state=monthPlan(planning,cycles,month);draft=null;context.markClean?.();render();};
   const action=fn=>context.track(async e=>{try{await fn(e);}catch(err){alert(err.message);render();}});
   root.onchange=action(async e=>{
     const t=e.target;if(t.id==='simulated-salary')return;if(t.id==='budget-month'){changeMonth(t.value);return;}
@@ -90,7 +93,7 @@ export async function mount(view,context){
       expenseSaving=true;button.disabled=true;$('cancel-spend').disabled=true;message.textContent='Registrando despesa…';
       try{
         const record=makePlannedExpense(d,state,uid());
-        await put('expenses',record);expenses.push(record);render();
+        await put('expenses',record);expenses.push(record);context.markClean?.();render();
       }catch(error){message.textContent=error.message;}
       finally{expenseSaving=false;button.disabled=false;const cancel=$('cancel-spend');if(cancel)cancel.disabled=false;}
       return;
@@ -114,7 +117,7 @@ export async function mount(view,context){
     const b=e.target.closest('button');if(!b)return;
     if(b.id==='cancel-spend'){if(!expenseSaving)$('spend-dialog').close();return;}
     if(b.id==='retry-save'&&draft){await persist(draft);return;}
-    if(b.id==='discard-save'){if(confirm('Descartar alteração ainda não salva?')){draft=null;failed=false;saveMessage='Alteração descartada';render();}return;}
+    if(b.id==='discard-save'){if(confirm('Descartar alteração ainda não salva?')){draft=null;failed=false;saveMessage='Alteração descartada';context.markClean?.();render();}return;}
     if(pending||failed||expenseSaving)return;
     if(b.dataset.month){changeMonth(b.dataset.month);return;}
     const next=structuredClone(state),k=b.dataset.pot;
@@ -125,7 +128,7 @@ export async function mount(view,context){
     else if(b.id==='reset-percent')next.percents=POTS.map(p=>p.percent);
     else if(b.dataset.transferDelete!==undefined)next.transfers.splice(Number(b.dataset.transferDelete),1);
     else if(b.dataset.itemDelete){if(!confirm('Excluir item planejado? Os gastos registrados serão preservados.'))return;next.items[k]=next.items[k].filter(x=>x.id!==b.dataset.itemDelete);}
-    else if(b.dataset.itemEdit){const item=state.items[k].find(x=>x.id===b.dataset.itemEdit),f=root.querySelector('.budget-item-form[data-pot="'+k+'"]');f.elements.id.value=item.id;f.elements.name.value=item.name;f.elements.amount.value=item.amount/100;f.elements.description.value=item.description||'';f.querySelector('button').textContent='Salvar item';f.elements.name.focus();return;}
+    else if(b.dataset.itemEdit){const item=state.items[k].find(x=>x.id===b.dataset.itemEdit),f=root.querySelector('.budget-item-form[data-pot="'+k+'"]');f.elements.id.value=item.id;f.elements.name.value=item.name;f.elements.amount.value=item.amount/100;f.elements.description.value=item.description||'';context.markDirty?.();f.querySelector('button').textContent='Salvar item';f.elements.name.focus();return;}
     else return;
     await persist(next);
   });
