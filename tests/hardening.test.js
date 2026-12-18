@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validSecret,isTrustedOrigin} from '../server/security.js';
+import {validSecret,isTrustedOrigin,csrf} from '../server/security.js';
 import {validGoals,applyContribution} from '../server/goals.js';
 import {periodStart,distinctCheckins,habitStreak} from '../js/modules/goals/habit-progress.js';
 import {validCycle,budgetSummary,validMonth,monthPlan} from '../js/modules/salary/monthly-budget.js';
@@ -47,4 +47,25 @@ test('transferência não usa valor que já foi gasto',()=>{
  p.transfers=[{from:'preciso',to:'quero',amount:20000}];
  const b=budgetSummary({},[p],[{amount:45000,pot:'preciso',date:month+'-01'}],[],month);
  assert.equal(b.transferResults[0].applied,5000);assert.equal(b.amounts[0],45000);
+});
+
+test('CSRF aceita logout JSON sem corpo e rejeita formato ou origem inválidos',()=>{
+ const expected='https://app.example', previous=process.env.APP_ORIGIN;
+ process.env.APP_ORIGIN=expected;
+ try{
+  const check=(method,headers)=>{
+   let status=200,continued=false;
+   const req={method,protocol:'https',headers,get(name){return headers[name];},is(){return null;}};
+   const res={status(n){status=n;return this;},json(){}};
+   csrf(req,res,()=>{continued=true;});
+   return {status,continued};
+  };
+  const headers={origin:expected,host:'app.example','content-type':'application/json'};
+  assert.deepEqual(check('POST',headers),{status:200,continued:true});
+  assert.deepEqual(check('POST',{...headers,'content-type':'application/json; charset=utf-8'}),{status:200,continued:true});
+  assert.deepEqual(check('DELETE',headers),{status:200,continued:true});
+  assert.deepEqual(check('POST',{...headers,origin:'https://outro.example'}),{status:403,continued:false});
+  assert.deepEqual(check('POST',{...headers,'content-type':'text/plain'}),{status:415,continued:false});
+  assert.deepEqual(check('DELETE',{...headers,'content-type':'text/plain'}),{status:415,continued:false});
+ }finally{if(previous===undefined)delete process.env.APP_ORIGIN;else process.env.APP_ORIGIN=previous;}
 });

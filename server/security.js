@@ -15,7 +15,10 @@ export function csrf(req,res,next){
   const expected=process.env.APP_ORIGIN||req.protocol+'://'+req.get('host');
   if(!isTrustedOrigin({origin:req.get('origin'),referer:req.get('referer'),fetchSite:req.get('sec-fetch-site'),expected}))
     return res.status(403).json({error:'Origem não autorizada. Abra o Passaporte diretamente e tente novamente.'});
-  if(req.method!=='DELETE' && req.headers['content-length']!=='0' && !req.is('application/json'))
+  // req.is() returns null for requests without a body, even with Content-Type set.
+  // Logout has no body; validate the declared media type instead of relying on body length.
+  const mediaType=(req.get('content-type')||'').split(';',1)[0].trim().toLowerCase();
+  if(mediaType!=='application/json')
     return res.status(415).json({error:'Formato de requisição inválido.'});
   next();
 }

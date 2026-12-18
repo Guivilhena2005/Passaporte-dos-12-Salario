@@ -78,7 +78,11 @@ test('API e migrações em PostgreSQL embarcado: sessão, isolamento, conflitos,
    await query("INSERT INTO cadastro_pendente(email,id,nome,senha_hash,codigo_hash,expira,reenviar_apos) VALUES('novo@example.com',$1,'Novo',$2,$3,NOW()+interval '10 minutes',NOW())",[signup,password,digest]);
    cookie='';user='';
    assert.equal((await request('/auth/verify-email','POST',{challengeId:signup,code:'000000'})).status,400);
-   assert.equal((await request('/auth/verify-email','POST',{challengeId:signup,code})).status,201);
+   const verified=await request('/auth/verify-email','POST',{challengeId:signup,code});assert.equal(verified.status,201);
    assert.equal((await request('/auth/verify-email','POST',{challengeId:signup,code})).status,400);
+   cookie=verified.cookie;user=verified.data.user.id;
+   assert.equal((await request('/auth/me')).status,200);
+   assert.equal((await request('/auth/logout','POST')).status,200);
+   assert.equal((await request('/auth/me')).status,401);
  }finally{await new Promise(r=>server.close(r));await db.close();await pool.end();}
 });
