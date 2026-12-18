@@ -1,4 +1,4 @@
-const CACHE = 'passaporte-static-network-v12-home-goals-expenses';
+const CACHE = 'passaporte-static-network-v13-expense-layout-pots';
 const STATIC = /^\/(css|js|assets)\//;
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
